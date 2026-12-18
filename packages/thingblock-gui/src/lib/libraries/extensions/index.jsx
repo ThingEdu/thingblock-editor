@@ -5,6 +5,8 @@ import thingbotTelemetrixIconURL from './thingbotTelemetrix/thingbot-telemetrix.
 import thingbotTelemetrixInsetIconURL from './thingbotTelemetrix/thingbot-telemetrix-small.svg';
 import cameraAiIconURL from './cameraAi/camera-ai.svg';
 import cameraAiInsetIconURL from './cameraAi/camera-ai-small.svg';
+import thingIotIconURL from './thingIot/thing-iot.svg';
+import thingIotInsetIconURL from './thingIot/thing-iot-small.svg';
 
 export default [
     {
@@ -63,5 +65,19 @@ export default [
                 id="gui.extension.thingbotTelemetrix.scanBeginMessage"
             />
         )
+    },
+    {
+        name: 'Thing IoT',
+        extensionId: 'thingIot',
+        iconURL: thingIotIconURL,
+        insetIconURL: thingIotInsetIconURL,
+        description: (
+            <FormattedMessage
+                defaultMessage="Program the lights and switches of your class with your ThingEdu account (Live mode)."
+                description="Description for the Thing IoT extension"
+                id="gui.extension.thingIot.description"
+            />
+        ),
+        featured: true
     }
 ];
