@@ -278,8 +278,6 @@
   "gui.crashMessage.reloadToRetry": "Rất tiếc, ThingBlock đã gặp sự cố. Hãy tải lại trang để thử lại.",
   "gui.extension.thingIot.description": "Lập trình đèn, công tắc của lớp em bằng tài khoản ThingEdu (chế độ Live).",
   "thingIot.name": "Thing IoT",
-  "thingIot.login": "đăng nhập ThingEdu",
-  "thingIot.logout": "đăng xuất ThingEdu",
   "thingIot.statusBlock": "trạng thái Thing IoT",
   "thingIot.selectClass": "chọn lớp [CLASS]",
   "thingIot.selectGroup": "chọn nhóm [GROUP]",
@@ -296,10 +294,9 @@
   "thingIot.state.on": "bật",
   "thingIot.state.off": "tắt",
   "thingIot.menu.none": "(chưa có)",
-  "thingIot.menu.signedOut": "(đăng nhập trước)",
+  "thingIot.menu.signedOut": "(đăng nhập ở góc trên)",
   "thingIot.status.connected": "đã kết nối: {who} · {where}",
-  "thingIot.status.signingIn": "đang đăng nhập…",
   "thingIot.status.unlinked": "tài khoản chưa liên kết Rogo",
   "thingIot.status.unreachable": "không tới được máy chủ, kiểm tra mạng",
-  "thingIot.status.signedOut": "chưa đăng nhập: dùng khối đăng nhập"
+  "thingIot.status.signedOut": "chưa đăng nhập: bấm Đăng nhập Thing ID ở góc trên"
 }

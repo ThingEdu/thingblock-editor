@@ -5,9 +5,10 @@ import centralDispatch from '../dispatch/central-dispatch';
 import ExtensionManager from '../extension-support/extension-manager';
 import log from '../util/log';
 import Runtime from '../engine/runtime';
+import type {ThingIdSession} from '../engine/runtime';
 import type Variable from '../engine/variable';
 import {EventBus} from '../event/event-bus';
-import {RuntimeEvent, VMEvent} from '../event/event-name';
+import {RuntimeEvent, ThingIdEvent, VMEvent} from '../event/event-name';
 import type {Emit} from '../event/type';
 
 import DeviceManager from './device-manager';
@@ -78,6 +79,15 @@ export default class VirtualMachine {
         this.devices = new DeviceManager(this.runtime, emit, () => this.link.backend.resourceOrigin);
         this.link = new LinkController(this.runtime, this.devices);
         this.project = new ProjectIo(this.runtime, this.extensionManager, this.devices, this.workspace);
+    }
+
+    /**
+     * Tells extensions who is signed in to Thing ID (or that nobody is). Called by the GUI's menu bar.
+     * @param session - the sign-in, or null after signing out.
+     */
+    setThingIdSession (session: ThingIdSession | null): void {
+        this.runtime.thingIdSession = session;
+        this.events.emit(ThingIdEvent.SESSION, session);
     }
 
     /** Start running the VM - do this before anything else. */

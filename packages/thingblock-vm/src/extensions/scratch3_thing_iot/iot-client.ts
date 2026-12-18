@@ -1,7 +1,8 @@
 /**
  * Client of the Thing IoT API at id.thing.ai.vn (`/v1/me`, `/v1/iot/*`).
  *
- * The learner signs in with a ThingEdu account. id.thing.ai.vn holds the Rogo session of the account
+ * The learner signs in to Thing ID once, in ThingBlock's menu bar; this client borrows that session
+ * (server and token) and never keeps a token of its own. id.thing.ai.vn holds the Rogo session of the account
  * that owns the devices (the mentor's, for a class) and checks every command; ThingBlock never sees a
  * Rogo token. A student sees only the devices of the group the mentor paired with the class.
  *
@@ -9,9 +10,6 @@
  * gets its sign-in token is not settled. `scripts/thing-iot-mock` serves this contract for trying the blocks.
  */
 
-export const DEFAULT_SERVER = 'https://id.thing.ai.vn';
-export const SERVER_KEY = 'thingIot.server';
-export const TOKEN_KEY = 'thingIot.token';
 /** A command waits at most this long for the server (and the mesh behind it) to answer. */
 export const COMMAND_TIMEOUT_MS = 3000;
 const READ_TIMEOUT_MS = 5000;
@@ -69,12 +67,6 @@ export type Command =
     {action: 'color', hue: number, saturation: number} |
     {action: 'color_temp', kelvin: number};
 
-export interface KeyValueStore {
-    getItem(key: string): string | null
-    setItem(key: string, value: string): void
-    removeItem(key: string): void
-}
-
 export interface FetchInit {
     method?: string
     headers?: Record<string, string>
@@ -98,50 +90,16 @@ export class IotError extends Error {
     }
 }
 
+/** The Thing ID sign-in the client works for; null while nobody is signed in. */
+export type SessionSource = () => {server: string, token: string} | null;
+
 export class IotClient {
     private readonly _fetch: FetchLike;
-    private readonly _store: KeyValueStore | null;
-    private _server: string;
+    private readonly _session: SessionSource;
 
-    constructor (fetchImpl: FetchLike, store: KeyValueStore | null, server?: string) {
+    constructor (fetchImpl: FetchLike, session: SessionSource) {
         this._fetch = fetchImpl;
-        this._store = store;
-        this._server = (server ?? this._read(SERVER_KEY) ?? DEFAULT_SERVER).replace(/\/+$/, '');
-    }
-
-    get server (): string {
-        return this._server;
-    }
-
-    /** Points the client at another server (a test server), remembered for the next visits. */
-    setServer (server: string) {
-        this._server = server.replace(/\/+$/, '');
-        this._write(SERVER_KEY, this._server);
-    }
-
-    get token (): string | null {
-        return this._read(TOKEN_KEY);
-    }
-
-    set token (value: string | null) {
-        this._write(TOKEN_KEY, value);
-    }
-
-    private _read (key: string): string | null {
-        try {
-            return this._store?.getItem(key) ?? null;
-        } catch {
-            return null;
-        }
-    }
-
-    private _write (key: string, value: string | null) {
-        try {
-            if (value) this._store?.setItem(key, value);
-            else this._store?.removeItem(key);
-        } catch {
-            // Storage can be unavailable (private window); the learner then signs in again next time.
-        }
+        this._session = session;
     }
 
     me (): Promise<Me> {
@@ -175,9 +133,10 @@ export class IotClient {
 
 
     private async _request (method: string, path: string, body?: unknown, timeoutMs = READ_TIMEOUT_MS): Promise<any> {
-        const token = this.token;
-        if (!token) throw new IotError(401, 'AUTH_REQUIRED', 'Not signed in');
-        const headers: Record<string, string> = {Authorization: `Bearer ${token}`};
+        const session = this._session();
+        if (!session?.token) throw new IotError(401, 'AUTH_REQUIRED', 'Not signed in');
+        const server = session.server.replace(/\/+$/, '');
+        const headers: Record<string, string> = {Authorization: `Bearer ${session.token}`};
         const init: FetchInit = {method, headers};
         if (typeof body !== 'undefined') {
             headers['Content-Type'] = 'application/json';
@@ -194,15 +153,14 @@ export class IotClient {
         });
         let response;
         try {
-            response = await Promise.race([this._fetch(`${this._server}${path}`, init), timeout]);
+            response = await Promise.race([this._fetch(`${server}${path}`, init), timeout]);
         } catch (error) {
             if (error instanceof IotError) throw error;
-            throw new IotError(0, 'UNREACHABLE', `Cannot reach ${this._server}`, true);
+            throw new IotError(0, 'UNREACHABLE', `Cannot reach ${server}`, true);
         } finally {
             if (timer) clearTimeout(timer);
         }
         const reply = await response.json().catch(() => null);
-        if (response.status === 401) this.token = null;
         if (response.status !== 200 || reply?.ok !== true) {
             const error = reply?.error ?? {};
             throw new IotError(response.status, error.code ?? 'HTTP_ERROR', error.message ?? `HTTP ${response.status}`,

@@ -12,9 +12,11 @@ npm start                                # ThingBlock, cổng 8601
 ```
 
 1. Mở <http://127.0.0.1:4790/>: bảng mô phỏng **Đèn RGB bàn 1** và **Công tắc 2 nút** (BLE mesh), có nhật ký lệnh.
-2. Mở <http://localhost:8601/?thingIotServer=http://127.0.0.1:4790> (ThingBlock nhớ máy chủ này ở `localStorage`,
-   khoá `thingIot.server`; muốn về id.thing.ai.vn thì xoá khoá đó).
-3. Thêm phần mở rộng **Thing IoT**, bấm khối **đăng nhập ThingEdu**, đăng nhập trong cửa sổ bật ra.
+2. Mở <http://localhost:8601/?thingIdServer=http://127.0.0.1:4790> (ThingBlock nhớ máy chủ này ở `localStorage`,
+   khoá `thingId.server`; muốn về id.thing.ai.vn thì xoá khoá đó).
+3. Bấm **Đăng nhập Thing ID** ở góc trên bên phải, đăng nhập trong cửa sổ bật ra. Đây là đăng nhập chung của
+   ThingBlock (sau này dùng cả để lưu dự án); gói khối không có khối đăng nhập riêng.
+4. Thêm phần mở rộng **Thing IoT**: menu thiết bị hiện ngay thiết bị của nhóm.
 
 Tài khoản (mật khẩu đều là `123`):
 

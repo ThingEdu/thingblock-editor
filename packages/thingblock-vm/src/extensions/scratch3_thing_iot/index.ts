@@ -2,8 +2,10 @@ import ArgumentType from '../../extension-support/argument-type';
 import BlockType from '../../extension-support/block-type';
 import formatMessage from 'format-message';
 import type {Extension, ExtensionInfo, MenuItem} from '../extension';
+import {ThingIdEvent} from '../../event/event-name';
+import type {ThingIdSession} from '../../engine/runtime';
 import {IotClient, IotError} from './iot-client';
-import type {Capability, Command, DeviceState, FetchLike, IotContext, IotDevice, KeyValueStore, Me} from './iot-client';
+import type {Capability, Command, DeviceState, FetchLike, IotContext, IotDevice, Me} from './iot-client';
 
 /** A block argument as Scratch delivers it: a field's string, or a reporter's number. */
 type ArgValue = string | number;
@@ -14,9 +16,6 @@ export const STATE_POLL_MS = 2000;
 /** And this often otherwise, so that menus and reporters stay roughly current. */
 export const IDLE_POLL_MS = 10000;
 const DEVICE_REFRESH_MS = 30000;
-/** The sign-in window may stay open this long. */
-const LOGIN_TIMEOUT_MS = 120000;
-const SERVER_PARAM = 'thingIotServer';
 
 // eslint-disable-next-line @stylistic/max-len
 const blockIconURI = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOCIgZmlsbD0iIzBlOWY4ZSIvPjxwYXRoIGQ9Ik0yMCA3YTkgOSAwIDAgMC01IDE2LjVWMjdoMTB2LTMuNUE5IDkgMCAwIDAgMjAgN3oiIGZpbGw9IiNmZmQ3NGQiLz48cGF0aCBkPSJNMTYgMzBoOE0xNyAzM2g2IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTkgMTJhMTQgMTQgMCAwIDEgMy00TTMxIDEyYTE0IDE0IDAgMCAwLTMtNCIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=';
@@ -62,78 +61,32 @@ export const hexToHueSaturation = (hex: ArgValue): {hue: number, saturation: num
     return {hue: Math.round(hue) % 360, saturation: max === 0 ? 0 : Math.round((d / max) * 100)};
 };
 
-export type Status = 'signedOut' | 'signingIn' | 'connected' | 'unlinked' | 'unreachable';
-
-/** Opens the ThingEdu sign-in page and resolves to the token it hands back, or null. */
-export type OpenLogin = (url: string, serverOrigin: string) => Promise<string | null>;
-
-// The sign-in page posts {type: 'thingiot:token', token} to the window that opened it. A real
-// id.thing.ai.vn may settle on a redirect with a code (OAuth with PKCE) instead; only this function changes.
-const browserLogin: OpenLogin = (url, serverOrigin) => new Promise(resolve => {
-    const win = globalThis.window;
-    if (!win?.open) {
-        resolve(null);
-        return;
-    }
-    const popup = win.open(url, 'thingiot-login', 'width=440,height=600');
-    if (!popup) {
-        console.warn('thingIot.login: the sign-in window was blocked; click the block again');
-        resolve(null);
-        return;
-    }
-    let done = false;
-    let closed: ReturnType<typeof setInterval> | null = null;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let onMessage: ((event: MessageEvent) => void) | null = null;
-    const finish = (token: string | null) => {
-        if (done) return;
-        done = true;
-        if (onMessage) win.removeEventListener('message', onMessage);
-        if (closed) clearInterval(closed);
-        if (timer) clearTimeout(timer);
-        resolve(token);
-    };
-    onMessage = (event: MessageEvent) => {
-        if (event.origin !== serverOrigin) return;
-        if (event.data?.type === 'thingiot:token' && typeof event.data.token === 'string') finish(event.data.token);
-    };
-    win.addEventListener('message', onMessage);
-    closed = setInterval(() => {
-        if (popup.closed) finish(null);
-    }, 500);
-    timer = setTimeout(() => finish(null), LOGIN_TIMEOUT_MS);
-});
+export type Status = 'signedOut' | 'connected' | 'unlinked' | 'unreachable';
 
 export interface ThingIotOptions {
     fetch?: FetchLike
-    store?: KeyValueStore | null
-    /** Server base URL; otherwise `?thingIotServer=` of the page, the remembered one, then id.thing.ai.vn. */
-    server?: string
-    openLogin?: OpenLogin
-    /** Whether to restore a remembered sign-in and start polling at once (default true). */
-    autoStart?: boolean
 }
 
 /**
  * Thing IoT: the smart-home devices of the learner's class as blocks — RGB lights, multi-button switches,
  * outlets. A Live-mode extension: the blocks run in the editor and call id.thing.ai.vn, which holds the
- * device owner's Rogo session; nothing is compiled to a board. A failed command never stops the program,
- * waits at most 3 s, and the stop button leaves devices as they are.
+ * device owner's Rogo session. The learner signs in to Thing ID in the menu bar; this extension follows that
+ * sign-in (runtime.thingIdSession and ThingIdEvent) and has no sign-in of its own. Nothing is compiled to a
+ * board. A failed command never stops the program, waits at most 3 s, and the stop button leaves devices as
+ * they are.
  */
 class ThingIotExtension implements Extension {
     runtime;
     _client: IotClient;
-    _openLogin: OpenLogin;
     _status: Status = 'signedOut';
     _me: Me | null = null;
     _context: IotContext | null = null;
     _devices: IotDevice[] = [];
     _states: Record<string, DeviceState> = {};
     /** Bumped on every (re)connection, so that polling loops of an earlier one stop. */
-    _session = 0;
+    _generation = 0;
     _timers: ReturnType<typeof setTimeout>[] = [];
     _disposed = false;
-    _signingIn: Promise<void> | null = null;
     /** "when … turns …" hats that have seen their device in the other state. */
     _sawOther = new Set<string>();
 
@@ -141,21 +94,24 @@ class ThingIotExtension implements Extension {
     constructor (runtime: any, options: ThingIotOptions = {}) {
         this.runtime = runtime;
         const fetchImpl = options.fetch ?? (globalThis.fetch?.bind(globalThis) as unknown as FetchLike);
-        const store = 'store' in options ? (options.store ?? null) : (globalThis.localStorage ?? null);
-        this._client = new IotClient(fetchImpl, store, options.server);
-        if (!options.server) {
-            // A test server picked by the page address, e.g. ?thingIotServer=http://127.0.0.1:4790
-            const fromPage = (() => {
-                try {
-                    return new URLSearchParams(globalThis.location?.search ?? '').get(SERVER_PARAM);
-                } catch {
-                    return null;
-                }
-            })();
-            if (fromPage && /^https?:\/\//.test(fromPage)) this._client.setServer(fromPage);
+        this._client = new IotClient(fetchImpl, () => this._session());
+        this._onSession = this._onSession.bind(this);
+        runtime?.events?.on?.(ThingIdEvent.SESSION, this._onSession);
+        if (this._session()) this._connect();
+    }
+
+    _session (): ThingIdSession | null {
+        return this.runtime?.thingIdSession ?? null;
+    }
+
+    // The menu bar signed in, switched account or signed out.
+    _onSession (session: ThingIdSession | null) {
+        if (this._disposed) return;
+        if (session) {
+            this._connect();
+        } else {
+            this._signOut();
         }
-        this._openLogin = options.openLogin ?? browserLogin;
-        if (options.autoStart !== false && this._client.token) this._connect();
     }
 
     // ─── Connection ───
@@ -166,17 +122,18 @@ class ThingIotExtension implements Extension {
 
     dispose () {
         this._disposed = true;
-        this._session++;
+        this.runtime?.events?.off?.(ThingIdEvent.SESSION, this._onSession);
+        this._generation++;
         for (const timer of this._timers) clearTimeout(timer);
         this._timers = [];
     }
 
     // Reads who is signed in, the class and group in use, then keeps devices and states fresh.
     async _connect () {
-        const session = ++this._session;
+        const generation = ++this._generation;
         try {
             const me = await this._client.me();
-            if (session !== this._session) return;
+            if (generation !== this._generation) return;
             this._me = me;
             if (me.rogoLinked === false) {
                 this._status = 'unlinked';
@@ -185,24 +142,24 @@ class ThingIotExtension implements Extension {
             this._context = await this._client.context();
             await this.refreshDevices();
             await this.pollStates();
-            if (session !== this._session) return;
+            if (generation !== this._generation) return;
             this._status = 'connected';
             this._menusChanged();
         } catch (error) {
-            if (session !== this._session) return;
+            if (generation !== this._generation) return;
             this._lost(error);
             // Server unreachable while connecting: start over a bit later.
             if (this._status === 'unreachable') this._later(() => this._connect(), STATE_POLL_MS);
             return;
         }
         const poll = async () => {
-            if (session !== this._session) return;
+            if (generation !== this._generation) return;
             if (this._status === 'connected' || this._status === 'unreachable') await this.pollStates();
             this._later(poll, this._wantsFastPolling() ? STATE_POLL_MS : IDLE_POLL_MS);
         };
         this._later(poll, STATE_POLL_MS);
         const refresh = async () => {
-            if (session !== this._session) return;
+            if (generation !== this._generation) return;
             if (this._status === 'connected') await this.refreshDevices();
             this._later(refresh, DEVICE_REFRESH_MS);
         };
@@ -247,51 +204,30 @@ class ThingIotExtension implements Extension {
         }
     }
 
-    // 401: signed out or the token expired. Status 0: the server could not be reached, keep trying.
+    // 401: the token expired or was revoked; the menu bar signs out. Status 0: the server could not be reached,
+    // keep trying.
     _lost (error: unknown) {
         if (!(error instanceof IotError)) return;
         if (error.status === 401) {
-            this._session++;
-            this._status = 'signedOut';
-            this._me = null;
-            this._context = null;
-            this._devices = [];
-            this._states = {};
-            this._menusChanged();
+            this._signOut();
+            if (this._session()) this.runtime?.events?.emit?.(ThingIdEvent.SESSION_EXPIRED);
         } else if (error.status === 0) {
             this._status = 'unreachable';
         }
     }
 
+    _signOut () {
+        this._generation++;
+        this._status = 'signedOut';
+        this._me = null;
+        this._context = null;
+        this._devices = [];
+        this._states = {};
+        this._sawOther.clear();
+        this._menusChanged();
+    }
+
     // ─── Blocks: account and class ───
-
-    login () {
-        if (this._status === 'connected') return;
-        if (this._signingIn) return this._signingIn;
-        this._signingIn = (async () => {
-            try {
-                this._status = 'signingIn';
-                const server = this._client.server;
-                const origin = globalThis.location?.origin ?? '';
-                const token = await this._openLogin(`${server}/login?origin=${encodeURIComponent(origin)}`,
-                    new URL(server).origin);
-                if (token) {
-                    this._client.token = token;
-                    await this._connect();
-                } else if (this._status === 'signingIn') {
-                    this._status = 'signedOut';
-                }
-            } finally {
-                this._signingIn = null;
-            }
-        })();
-        return this._signingIn;
-    }
-
-    logout () {
-        this._client.token = null;
-        this._lost(new IotError(401, 'SIGNED_OUT', 'Signed out'));
-    }
 
     async selectClass (args: {CLASS: ArgValue}) {
         const classId = String(args.CLASS);
@@ -329,15 +265,14 @@ class ThingIotExtension implements Extension {
         case 'connected':
             return msg('status.connected', 'connected: {who} · {where}', 'Signed in; who is the account name, ' +
                 'where is "class · group"', {who: this._me?.name ?? '', where: this._className()});
-        case 'signingIn':
-            return msg('status.signingIn', 'signing in…', 'The sign-in window is open');
         case 'unlinked':
             return msg('status.unlinked', 'this account has no Rogo account linked',
                 'Signed in, but no Rogo account is linked at id.thing.ai.vn');
         case 'unreachable':
             return msg('status.unreachable', 'cannot reach the server; check the network', 'Server unreachable');
         default:
-            return msg('status.signedOut', 'not signed in: use the sign-in block', 'Status before signing in');
+            return msg('status.signedOut', 'not signed in: use Sign in to Thing ID at the top',
+                'Status before signing in to Thing ID in the menu bar');
         }
     }
 
@@ -350,7 +285,7 @@ class ThingIotExtension implements Extension {
     _hint (): MenuItem[] {
         const text = this._status === 'connected' ?
             msg('menu.none', '(none)', 'Empty menu') :
-            msg('menu.signedOut', '(sign in first)', 'Menu before signing in');
+            msg('menu.signedOut', '(sign in at the top)', 'Menu before signing in to Thing ID');
         return [{text, value: ''}];
     }
 
@@ -497,16 +432,6 @@ class ThingIotExtension implements Extension {
             color2: '#0b8a7b',
             color3: '#08766a',
             blocks: [
-                {
-                    opcode: 'login',
-                    blockType: BlockType.COMMAND,
-                    text: msg('login', 'sign in to ThingEdu', 'Open the ThingEdu sign-in window')
-                },
-                {
-                    opcode: 'logout',
-                    blockType: BlockType.COMMAND,
-                    text: msg('logout', 'sign out of ThingEdu', 'Forget the ThingEdu sign-in')
-                },
                 {
                     opcode: 'status',
                     blockType: BlockType.REPORTER,

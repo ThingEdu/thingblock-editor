@@ -375,7 +375,7 @@ if (require.main === module) {
     const {server} = createMockServer();
     server.listen(port, '127.0.0.1', () => {
         console.log(`Máy chủ giả id.thing.ai.vn: http://127.0.0.1:${port}  (bảng mô phỏng thiết bị)`);
-        console.log(`Mở ThingBlock với ?thingIotServer=http://127.0.0.1:${port}`);
+        console.log(`Mở ThingBlock với ?thingIdServer=http://127.0.0.1:${port}`);
         console.log('Tài khoản: hs01 / 123 (học sinh 6A), hs09 / 123 (lớp khác), mentor / 123');
     });
 }
