@@ -4,6 +4,8 @@ import ExtensionPaneCameraAi from '../../components/extension-pane-camera-ai/ext
 import ExtensionPaneThingbotTelemetrix from '../../components/extension-pane-thingbot-telemetrix/extension-pane-thingbot-telemetrix'
 import cameraAiInsetIconURL from './camera-ai/camera-ai-small.svg'
 import cameraAiIconURL from './camera-ai/camera-ai.svg'
+import thingIotInsetIconURL from './thing-iot/thing-iot-small.svg'
+import thingIotIconURL from './thing-iot/thing-iot.svg'
 import thingbotTelemetrixInsetIconURL from './thingbot-telemetrix/thingbot-telemetrix-small.svg'
 import thingbotTelemetrixIconURL from './thingbot-telemetrix/thingbot-telemetrix.svg'
 
@@ -96,6 +98,20 @@ const extensions: ExtensionInfo[] = [
         id="gui.extension.thingbotTelemetrix.scanBeginMessage"
       />
     ),
+  },
+  {
+    name: 'Thing IoT',
+    extensionId: 'thingIot',
+    iconURL: thingIotIconURL,
+    insetIconURL: thingIotInsetIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Program the lights and switches of your class with your ThingEdu account (Live mode)."
+        description="Description for the Thing IoT extension"
+        id="gui.extension.thingIot.description"
+      />
+    ),
+    featured: true,
   },
 ]
 

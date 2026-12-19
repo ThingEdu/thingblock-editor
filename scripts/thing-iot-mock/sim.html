@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mô phỏng thiết bị Thing IoT</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; background: #1c2130; color: #e8ecf4; margin: 0; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #9aa4b8; font-size: 14px; margin-bottom: 20px; }
+  .row { display: flex; gap: 20px; flex-wrap: wrap; }
+  .card { background: #262c3d; border-radius: 14px; padding: 18px; width: 300px; }
+  .card h2 { font-size: 16px; margin: 0; }
+  .meta { color: #9aa4b8; font-size: 13px; }
+  .bulb { width: 150px; height: 150px; border-radius: 50%; margin: 18px auto; background: #3a4155;
+          transition: background .25s, box-shadow .25s; border: 3px solid #4a5268; }
+  .info { font-size: 14px; color: #c5cbd8; text-align: center; min-height: 3.2em; }
+  .plate { margin: 18px auto; width: 190px; height: 150px; background: #f1f2f5; border-radius: 14px;
+           display: flex; gap: 12px; padding: 14px; box-sizing: border-box; }
+  .key { flex: 1; border-radius: 10px; border: 0; background: #dfe2e8; cursor: pointer; position: relative;
+         font: 13px system-ui; color: #555; box-shadow: inset 0 -4px 0 #c4c8d0; }
+  .key::after { content: ''; position: absolute; left: 50%; top: 14px; width: 10px; height: 10px; margin-left: -5px;
+                border-radius: 50%; background: #9aa0aa; }
+  .key.on { background: #e7f8f4; }
+  .key.on::after { background: #19c39b; box-shadow: 0 0 10px #19c39b; }
+  .key span { position: absolute; bottom: 10px; left: 0; right: 0; }
+  .tools { display: flex; gap: 8px; margin-top: 10px; justify-content: center; }
+  .tools button { background: #39415a; color: #e8ecf4; border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 13px; }
+  .off-line { opacity: .45; }
+  .badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #19c39b33; color: #5fe3bf; }
+  .badge.down { background: #e74c3c33; color: #ff8b7e; }
+  .log { background: #262c3d; border-radius: 14px; padding: 14px 18px; margin-top: 20px; max-width: 640px; font-size: 13px; }
+  .log div { border-bottom: 1px solid #323a4f; padding: 3px 0; }
+  .log b { color: #8fb6ff; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Mô phỏng thiết bị Thing IoT <span class="meta">(máy chủ giả id.thing.ai.vn)</span></h1>
+<div class="sub">Lớp Maker 6A · Làng Maker · Phòng Lab. Khối trong ThingBlock điều khiển hai thiết bị này; bấm nút công tắc ở đây = người bấm tay, khối “khi … chuyển …” sẽ bắt được.</div>
+<div class="row">
+  <div class="card" id="light">
+    <h2>Đèn RGB bàn 1 <span class="badge" id="lightBadge">BLE mesh</span></h2>
+    <div class="meta">den-rgb-1 · bật/tắt, độ sáng, màu, nhiệt màu</div>
+    <div class="bulb" id="bulb"></div>
+    <div class="info" id="lightInfo"></div>
+    <div class="tools">
+      <button data-press="den-rgb-1" data-element="0">Bấm công tắc đèn</button>
+      <button data-online="den-rgb-1">Rút điện</button>
+    </div>
+  </div>
+  <div class="card" id="sw">
+    <h2>Công tắc 2 nút <span class="badge" id="swBadge">BLE mesh</span></h2>
+    <div class="meta">cong-tac-2 · Nút 1, Nút 2</div>
+    <div class="plate">
+      <button class="key" id="k1" data-press="cong-tac-2" data-element="1"><span>Nút 1</span></button>
+      <button class="key" id="k2" data-press="cong-tac-2" data-element="2"><span>Nút 2</span></button>
+    </div>
+    <div class="info" id="swInfo"></div>
+    <div class="tools"><button data-online="cong-tac-2">Rút điện</button></div>
+  </div>
+</div>
+<div class="log"><b>Nhật ký lệnh</b> <button id="reset" style="float:right;background:#39415a;color:#e8ecf4;border:0;border-radius:6px;padding:2px 8px;cursor:pointer">Đặt lại</button><div id="log"></div></div>
+<script>
+  // hsv → css; độ sáng 0–100 thành độ đậm của bóng.
+  const hsl = (h, s, v) => {
+    const l = v * (1 - s / 2);
+    const sl = l === 0 || l === 1 ? 0 : (v - l) / Math.min(l, 1 - l);
+    return `hsl(${h}, ${Math.round(sl * 100)}%, ${Math.round(l * 100)}%)`;
+  };
+  // Nhiệt màu (K) → màu trắng ấm/lạnh xấp xỉ.
+  const kelvinColor = k => {
+    const t = (k - 2700) / (6500 - 2700);
+    const mix = (a, b) => Math.round(a + (b - a) * t);
+    return `rgb(${mix(255, 225)}, ${mix(190, 235)}, ${mix(120, 255)})`;
+  };
+  let online = {};
+  const post = (path, body) => fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  document.addEventListener('click', event => {
+    const b = event.target.closest('button');
+    if (!b) return;
+    if (b.dataset.press) post('/sim/press', {deviceId: b.dataset.press, element: Number(b.dataset.element)}).then(draw);
+    if (b.dataset.online) post('/sim/online', {deviceId: b.dataset.online, online: !online[b.dataset.online]}).then(draw);
+    if (b.id === 'reset') post('/sim/reset', {}).then(draw);
+  });
+  async function draw () {
+    const reply = await fetch('/sim/state').then(r => r.json()).catch(() => null);
+    if (!reply?.ok) return;
+    const {states, log} = reply.data;
+    const l = states['den-rgb-1'];
+    const s = states['cong-tac-2'];
+    online = {'den-rgb-1': l.online, 'cong-tac-2': s.online};
+    const bulb = document.getElementById('bulb');
+    if (l.on[0] && l.online) {
+      const v = Math.max(0.15, l.brightness / 100);
+      const color = l.mode === 'white' ? kelvinColor(l.kelvin) : hsl(l.hue, l.saturation / 100, v);
+      bulb.style.background = color;
+      bulb.style.opacity = l.mode === 'white' ? String(Math.max(0.25, l.brightness / 100)) : '1';
+      bulb.style.boxShadow = `0 0 ${20 + l.brightness * 0.8}px ${color}`;
+    } else {
+      bulb.style.background = '#3a4155';
+      bulb.style.opacity = '1';
+      bulb.style.boxShadow = 'none';
+    }
+    document.getElementById('lightInfo').innerHTML =
+      `${l.on[0] ? 'BẬT' : 'TẮT'} · sáng ${l.brightness}%<br>` +
+      (l.mode === 'white' ? `trắng ${l.kelvin} K` : `màu hue ${l.hue}°, bão hoà ${l.saturation}%`);
+    document.getElementById('k1').classList.toggle('on', s.on[1]);
+    document.getElementById('k2').classList.toggle('on', s.on[2]);
+    document.getElementById('swInfo').textContent = `Nút 1 ${s.on[1] ? 'BẬT' : 'tắt'} · Nút 2 ${s.on[2] ? 'BẬT' : 'tắt'}`;
+    for (const [card, badge, state] of [['light', 'lightBadge', l], ['sw', 'swBadge', s]]) {
+      document.getElementById(card).classList.toggle('off-line', !state.online);
+      const el = document.getElementById(badge);
+      el.textContent = state.online ? 'BLE mesh · trực tuyến' : 'mất kết nối';
+      el.classList.toggle('down', !state.online);
+    }
+    document.querySelectorAll('[data-online]').forEach(b => {
+      b.textContent = online[b.dataset.online] ? 'Rút điện' : 'Cắm điện lại';
+    });
+    document.getElementById('log').innerHTML = log.map(e =>
+      `<div>${new Date(e.t).toLocaleTimeString('vi-VN')} · <b>${e.who}</b> · ${e.text.replace(/</g, '&lt;')}</div>`).join('');
+  }
+  draw();
+  setInterval(draw, 300);
+</script>
+</body>
+</html>

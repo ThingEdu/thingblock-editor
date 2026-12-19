@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đăng nhập ThingEdu (máy chủ giả)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; background: #f4f6fb; margin: 0; display: grid; place-items: center; min-height: 100vh; }
+  form { background: #fff; padding: 28px; border-radius: 14px; width: 320px; box-shadow: 0 6px 24px #0001; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.note { color: #8a5a00; background: #fff4d6; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
+  label { display: block; margin-top: 12px; font-size: 14px; color: #444; }
+  input { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #ccd; border-radius: 8px; font-size: 16px; }
+  button { margin-top: 18px; width: 100%; padding: 11px; border: 0; border-radius: 8px; background: #0e9f8e; color: #fff; font-size: 16px; cursor: pointer; }
+  .err { color: #c0392b; min-height: 1.4em; font-size: 14px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<form id="f">
+  <h1>Đăng nhập ThingEdu</h1>
+  <p class="note">Máy chủ GIẢ để thử khối Thing IoT. Thử: <b>hs01</b> / <b>123</b>.</p>
+  <label>Tên đăng nhập <input name="username" autocomplete="username" value="hs01" required></label>
+  <label>Mật khẩu <input name="password" type="password" autocomplete="current-password" value="123" required></label>
+  <button>Đăng nhập</button>
+  <div class="err" id="err"></div>
+</form>
+<script>
+  // ThingBlock mở trang này bằng window.open(...?origin=<origin của ThingBlock>), rồi chờ postMessage.
+  const target = new URLSearchParams(location.search).get('origin');
+  document.getElementById('f').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const reply = await fetch('/v1/auth/login', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({username: form.get('username'), password: form.get('password')})
+    }).then(r => r.json()).catch(() => null);
+    if (!reply?.ok) {
+      document.getElementById('err').textContent = reply?.error?.message ?? 'Không gọi được máy chủ.';
+      return;
+    }
+    if (window.opener && target) {
+      window.opener.postMessage({type: 'thingiot:token', token: reply.data.token}, target);
+      window.close();
+    } else {
+      document.getElementById('err').textContent = 'Đã đăng nhập, nhưng trang này không được ThingBlock mở.';
+    }
+  });
+</script>
+</body>
+</html>

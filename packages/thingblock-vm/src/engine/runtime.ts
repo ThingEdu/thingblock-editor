@@ -52,6 +52,15 @@ let stepThreadsProfilerId = -1;
 
 export type BlockFunction = (args: Record<string, unknown>, util: BlockUtility) => unknown;
 
+/** Who is signed in to Thing ID (id.thing.ai.vn), as the GUI's menu bar set it. */
+export interface ThingIdSession {
+    /** Base URL of the Thing ID server, e.g. https://id.thing.ai.vn */
+    server: string
+    token: string
+    name?: string
+    role?: string
+}
+
 export interface HatInfo {
     edgeActivated?: boolean
     restartExistingThreads?: boolean
@@ -129,6 +138,9 @@ class Runtime {
     _refreshTargets = false;
 
     turboMode = false;
+
+    /** The Thing ID sign-in shared by the editor and extensions; null while signed out. */
+    thingIdSession: ThingIdSession | null = null;
     /** 30 TPS instead of 60. */
     compatibilityMode = false;
     _steppingInterval: ReturnType<typeof setInterval> | null = null;

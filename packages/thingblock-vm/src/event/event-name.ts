@@ -62,6 +62,15 @@ export const CameraAiEvent = {
     PLAYGROUND_COMMAND: 'CAMERA_AI_PLAYGROUND_COMMAND' // (command: {type: 'reset'})
 };
 
+/**
+ * The Thing ID sign-in, which the GUI owns (menu bar). Extensions that call id.thing.ai.vn, such as Thing IoT,
+ * read the session from `runtime.thingIdSession` and follow it through these events.
+ */
+export const ThingIdEvent = {
+    SESSION: 'THING_ID_SESSION', // (session: ThingIdSession | null) signed in, switched account or signed out
+    SESSION_EXPIRED: 'THING_ID_SESSION_EXPIRED' // the server refused the token; the GUI signs out
+};
+
 /** Emitted by the board link about the connected board. */
 export const LinkEvent = {
     DEVICE_CONNECTED: 'DEVICE_CONNECTED',
