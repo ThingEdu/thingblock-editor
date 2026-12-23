@@ -5,6 +5,7 @@ import locales from 'scratch-l10n'
 import { version } from '../../../../../package.json'
 import { useAppDispatch, useAppSelector } from '../../app/store'
 import { useVm } from '../../hooks/use-vm'
+import { isThingEduShell } from '../../lib/desktop-host'
 import { savePreference } from '../../lib/preferences/user-preferences'
 import { type ColorMode, offeredColorModes } from '../../lib/settings/color-mode'
 import { persistColorMode } from '../../lib/settings/color-mode/persistence'
@@ -48,6 +49,16 @@ const messages = defineMessages({
     defaultMessage: 'Color Mode',
     description: 'Color mode sub-menu',
     id: 'gui.menuBar.colorMode',
+  },
+  appearanceTab: {
+    defaultMessage: 'Appearance',
+    description: 'Settings item of the ThingEdu shell that opens the block theme and color mode choices',
+    id: 'gui.menuBar.appearance',
+  },
+  blockTheme: {
+    defaultMessage: 'Block theme',
+    description: 'Label of the block theme choice in the ThingEdu shell',
+    id: 'gui.settingsModal.blockTheme',
   },
   aboutTab: {
     defaultMessage: 'About',
@@ -152,22 +163,31 @@ const ExternalLink = ({ children, href }: { children: ReactNode; href: string })
   </a>
 )
 
+// The ThingEdu shell chooses the language on its home screen, and has only the one way to connect
+const shellTabs = [
+  { id: 'preferences', label: messages.appearanceTab },
+  { id: 'about', label: messages.aboutTab },
+] as const
+
 interface ModalSettingsProps {
+  /** The section shown when the modal opens. */
+  initialTab?: 'preferences' | 'about'
   onRequestClose: () => void
 }
 
 /**
  * The editor's settings, in tabs: its language and look, how it builds firmware and connects to the board, and about
- * ThingBlock.
- * @param props - What closing the modal does.
+ * ThingBlock. The ThingEdu shell has its look and About only.
+ * @param props - The section to open on, and what closing the modal does.
  * @returns The modal, with its tabs.
  */
 const ModalSettings = (props: ModalSettingsProps) => {
-  const { onRequestClose } = props
+  const { initialTab = 'preferences', onRequestClose } = props
+  const isShell = isThingEduShell()
   const intl = useIntl()
   const vm = useVm()
   const dispatch = useAppDispatch()
-  const [tab, setTab] = useState<(typeof tabs)[number]['id']>('preferences')
+  const [tab, setTab] = useState<(typeof tabs)[number]['id']>(initialTab)
   const linkMode = useAppSelector((state) => state.scratchGui.settings.linkMode)
   const currentLocale = useAppSelector((state) => state.locales.locale)
   const theme = useAppSelector((state) => state.scratchGui.settings.theme)
@@ -194,7 +214,7 @@ const ModalSettings = (props: ModalSettingsProps) => {
     },
     {
       id: 'theme',
-      label: messages.theme,
+      label: isShell ? messages.blockTheme : messages.theme,
       value: theme,
       choices: Object.entries(themeMap).map(([value, item]) => ({ value, label: intl.formatMessage(item.label) })),
       onChange: (value: string) => {
@@ -216,6 +236,8 @@ const ModalSettings = (props: ModalSettingsProps) => {
       },
     },
   ]
+  // The language is the first choice, and the app's home screen has it
+  const shownPreferences = isShell ? preferences.filter(({ id }) => id !== 'language') : preferences
 
   return (
     <Modal
@@ -226,7 +248,7 @@ const ModalSettings = (props: ModalSettingsProps) => {
     >
       <div className={styles.body}>
         <div className={styles.sidebar}>
-          {tabs.map(({ id, label }) => (
+          {(isShell ? shellTabs : tabs).map(({ id, label }) => (
             <button
               key={id}
               aria-pressed={tab === id}
@@ -243,13 +265,15 @@ const ModalSettings = (props: ModalSettingsProps) => {
         {tab === 'preferences' && (
           <div className={styles.content}>
             <div className={styles.contentHeading}>
-              <FormattedMessage {...messages.preferencesTab} />
+              <FormattedMessage {...(isShell ? messages.appearanceTab : messages.preferencesTab)} />
             </div>
-            <div className={styles.contentDescription}>
-              <FormattedMessage {...messages.preferencesDescription} />
-            </div>
+            {!isShell && (
+              <div className={styles.contentDescription}>
+                <FormattedMessage {...messages.preferencesDescription} />
+              </div>
+            )}
             <div className={styles.options}>
-              {preferences.map((preference) => (
+              {shownPreferences.map((preference) => (
                 <label key={preference.id} className={styles.preference}>
                   <span className={styles.optionLabel}>
                     <FormattedMessage {...preference.label} />

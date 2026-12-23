@@ -3,9 +3,7 @@ import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'r
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
 import clearIcon from '../../lib/assets/icon--clear.svg'
 import Fab from '../fab/fab'
-import autoscrollIcon from './icon--autoscroll.svg'
 import terminalIcon from './icon--terminal.svg'
-import timestampIcon from './icon--timestamp.svg'
 import styles from './monitor-view.module.css'
 
 const MIN_HEIGHT = 48
@@ -30,16 +28,6 @@ const messages = defineMessages({
     description: 'Tooltip of the floating button that opens the serial monitor actions',
     id: 'gui.serialLog.actions',
   },
-  autoscroll: {
-    defaultMessage: 'Auto-scroll',
-    description: 'Tooltip of the serial monitor action that turns auto-scrolling to new output on or off',
-    id: 'gui.serialLog.autoscroll',
-  },
-  timestamps: {
-    defaultMessage: 'Timestamps',
-    description: 'Tooltip of the serial monitor action that shows or hides the time of each line',
-    id: 'gui.serialLog.timestamps',
-  },
   clearMonitor: {
     defaultMessage: 'Clear monitor',
     description: 'Accessible label for the button that clears all messages from the serial monitor',
@@ -54,6 +42,11 @@ const messages = defineMessages({
     defaultMessage: '{rate} baud',
     description: 'Label for a baud-rate option in the serial monitor, e.g. "115200 baud"',
     id: 'gui.serialLog.baudOption',
+  },
+  empty: {
+    defaultMessage: 'Output appears here.',
+    description: 'Shown in the serial monitor while it has no output',
+    id: 'gui.serialLog.empty',
   },
   send: {
     defaultMessage: 'Send',
@@ -102,6 +95,8 @@ interface MonitorViewProps {
   /** Whether the monitor fills the panel; otherwise it has its own height, which the user can drag. */
   fill?: boolean
   logs: MonitorLog[]
+  /** Shows the line to send without a question from the program, as a board takes lines at any time. */
+  canSend?: boolean
   /** The question the program waits for an answer to; null while it waits for none. */
   prompt?: string | null
   baudRate?: number
@@ -112,13 +107,13 @@ interface MonitorViewProps {
 }
 
 /**
- * A terminal: the output lines, which follow the newest unless the user scrolls up, and a line to send. It shows the
- * question while the program waits for an answer.
+ * A terminal: the output lines, which follow the newest unless the user scrolls up, and a line to send when there is
+ * someone to send it to. It shows the question while the program waits for an answer.
  * @param props - The lines, the question, the baud rate, and what clearing, sending and changing the rate do.
  * @returns The output lines over the input row.
  */
 const MonitorView = (props: MonitorViewProps) => {
-  const { baudRate, fill = false, logs, onBaudChange, onClear, onSend, prompt = null } = props
+  const { baudRate, canSend = false, fill = false, logs, onBaudChange, onClear, onSend, prompt = null } = props
   const intl = useIntl()
   const hasPrompt = prompt !== null
   const [height, setHeight] = useState(DEFAULT_HEIGHT)
@@ -197,6 +192,11 @@ const MonitorView = (props: MonitorViewProps) => {
       <div className={styles.inner}>
         <div className={styles.contentWrap}>
           <div ref={contentRef} className={styles.content} onScroll={handleScroll}>
+            {logs.length === 0 && (
+              <div className={styles.empty}>
+                <FormattedMessage {...messages.empty} />
+              </div>
+            )}
             {logs.map((entry, i) => (
               <div key={i} className={styles.entry}>
                 {entry.message}
@@ -229,49 +229,49 @@ const MonitorView = (props: MonitorViewProps) => {
           <Fab
             className={styles.fab}
             img={terminalIcon}
-            items={[
-              { img: clearIcon, title: intl.formatMessage(messages.clearMonitor), onClick: onClear },
-              { img: autoscrollIcon, title: intl.formatMessage(messages.autoscroll) },
-              { img: timestampIcon, title: intl.formatMessage(messages.timestamps) },
-            ]}
+            items={[{ img: clearIcon, title: intl.formatMessage(messages.clearMonitor), onClick: onClear }]}
             title={intl.formatMessage(messages.actions)}
           />
         </div>
         {hasPrompt && <div className={styles.promptBanner}>{prompt}</div>}
-        <div className={styles.inputRow}>
-          <input
-            ref={inputRef}
-            className={styles.input}
-            placeholder={intl.formatMessage(hasPrompt ? messages.promptedInputPlaceholder : messages.sendPlaceholder)}
-            type="text"
-            value={inputValue}
-            onChange={(e) => {
-              setInputValue(e.target.value)
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleSend()
-            }}
-          />
-          {onBaudChange && (
-            <select
-              aria-label={intl.formatMessage(messages.baudRate)}
-              className={styles.baudSelect}
-              value={baudRate}
+        {(canSend || hasPrompt) && (
+          <div className={styles.inputRow}>
+            <input
+              ref={inputRef}
+              className={styles.input}
+              placeholder={intl.formatMessage(
+                hasPrompt ? messages.promptedInputPlaceholder : messages.sendPlaceholder,
+              )}
+              type="text"
+              value={inputValue}
               onChange={(e) => {
-                onBaudChange(Number(e.target.value))
+                setInputValue(e.target.value)
               }}
-            >
-              {BAUD_RATES.map((rate) => (
-                <option key={rate} value={rate}>
-                  {intl.formatMessage(messages.baudOption, { rate })}
-                </option>
-              ))}
-            </select>
-          )}
-          <button className={styles.sendButton} type="button" onClick={handleSend}>
-            <FormattedMessage {...messages.send} />
-          </button>
-        </div>
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSend()
+              }}
+            />
+            {onBaudChange && (
+              <select
+                aria-label={intl.formatMessage(messages.baudRate)}
+                className={styles.baudSelect}
+                value={baudRate}
+                onChange={(e) => {
+                  onBaudChange(Number(e.target.value))
+                }}
+              >
+                {BAUD_RATES.map((rate) => (
+                  <option key={rate} value={rate}>
+                    {intl.formatMessage(messages.baudOption, { rate })}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button className={styles.sendButton} type="button" onClick={handleSend}>
+              <FormattedMessage {...messages.send} />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

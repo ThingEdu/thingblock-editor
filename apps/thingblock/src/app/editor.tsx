@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import Gui from '../components/gui/gui'
+import { useHostLocale } from '../hooks/use-host-locale'
 import { useLeavePagePrompt } from '../hooks/use-leave-page-prompt'
 import { useProjectFetcher } from '../hooks/use-project-fetcher'
 import { useProjectTitle } from '../hooks/use-project-title'
@@ -26,6 +27,7 @@ const Editor = () => {
   useProjectFetcher()
   useProjectTitle()
   useSystemPreferences()
+  useHostLocale()
   useLeavePagePrompt()
 
   useEffect(() => {

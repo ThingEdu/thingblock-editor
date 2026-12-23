@@ -36,7 +36,9 @@ test('with a board, it shows the generated code and the serial monitor; without 
   })
   expect(screen.queryByText('loop')).toBeNull()
   expect(baudRate()).toBeNull()
-  expect(screen.getByPlaceholderText('Send message...')).toBeTruthy()
+  // Nothing to send a line to until a program asks
+  expect(screen.getByText('Output appears here.')).toBeTruthy()
+  expect(screen.queryByPlaceholderText('Send message...')).toBeNull()
 })
 
 test('with every pane hidden from its menu, it says how to show one', () => {
@@ -45,7 +47,7 @@ test('with every pane hidden from its menu, it says how to show one', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Show panels' }))
   fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Monitor' }))
 
-  expect(screen.queryByPlaceholderText('Send message...')).toBeNull()
+  expect(screen.queryByText('Output appears here.')).toBeNull()
   expect(screen.getByText(/No panel shown/)).toBeTruthy()
 })
 

@@ -2,6 +2,7 @@ import classNames from 'classnames'
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
 import { useAppDispatch } from '../../app/store'
 import debugIcon from '../../lib/assets/icon--debug.svg'
+import { isThingEduShell } from '../../lib/desktop-host'
 import { openDebugModal } from '../../reducers/modals'
 import Box from '../box/box'
 import Divider from '../divider/divider'
@@ -10,6 +11,7 @@ import MenuBoard from '../menu-board/menu-board'
 import MenuEdit from '../menu-edit/menu-edit'
 import MenuFile from '../menu-file/menu-file'
 import MenuSettings from '../menu-settings/menu-settings'
+import BarIcon from './bar-icon'
 import MenuBarLogo from './menu-bar-logo'
 import styles from './menu-bar.module.css'
 
@@ -29,13 +31,57 @@ const ariaMessages = defineMessages({
     defaultMessage: 'Home',
     description: 'accessibility text for the home button',
   },
+  backToHome: {
+    id: 'gui.menuBar.backToHome',
+    defaultMessage: 'Home',
+    description: 'accessibility text for the ThingEdu shell button that goes back to the home screen',
+  },
 })
 
 const HOME_URL = 'https://github.com/ThingEdu'
 
 /**
+ * The ThingEdu shell's top bar: back to the home screen, the File menu, the project title, the board and, at the far end,
+ * Settings. The home screen is the shell's own window; showing it leaves the editor and its project as they are.
+ * @param props - React props.
+ * @param props.className - An extra class, to place the bar.
+ * @returns The bar, as the page's header.
+ */
+const ShellMenuBar = ({ className }: { className?: string }) => {
+  const intl = useIntl()
+  const home = intl.formatMessage(ariaMessages.backToHome)
+
+  return (
+    <Box
+      className={classNames(className, styles.menuBar, styles.shell)}
+      aria-label={intl.formatMessage(ariaMessages.menuBar)}
+      element="header"
+    >
+      <button
+        aria-label={home}
+        className={classNames(styles.menuBarItem, styles.hoverable, styles.backButton)}
+        title={home}
+        type="button"
+        onClick={() => {
+          // A shell without a home screen has no such command: the button then does nothing
+          window.__TAURI_INTERNALS__?.invoke('show_home_window').catch(() => {})
+        }}
+      >
+        <BarIcon name="back" size={26} />
+      </button>
+      <MenuFile />
+      <InputProjectTitle className={styles.shellTitle} />
+      <MenuBoard />
+      <div className={styles.shellEnd}>
+        <MenuSettings />
+      </div>
+    </Box>
+  )
+}
+
+/**
  * The editor's top bar: the logo, the File, Edit and board menus, the project title, the debug tips and, at the far
- * end, the Settings menu.
+ * end, the Settings menu. The ThingEdu shell gets a shorter bar.
  * @param props - React props.
  * @param props.className - An extra class, to place the bar.
  * @returns The bar, as the page's header.
@@ -43,6 +89,8 @@ const HOME_URL = 'https://github.com/ThingEdu'
 const MenuBar = ({ className }: { className?: string }) => {
   const intl = useIntl()
   const dispatch = useAppDispatch()
+
+  if (isThingEduShell()) return <ShellMenuBar className={className} />
 
   return (
     <Box
