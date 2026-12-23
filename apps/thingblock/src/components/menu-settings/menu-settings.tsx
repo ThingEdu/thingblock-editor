@@ -182,7 +182,10 @@ const WebMenuSettings = () => {
   )
 }
 
-/** The menu bar's Settings menu, shorter in the ThingEdu shell. */
+/**
+ * The menu bar's Settings menu, shorter in the ThingEdu shell.
+ * @returns The settings button for where the editor runs.
+ */
 const MenuSettings = () => (isThingEduShell() ? <ShellMenuSettings /> : <WebMenuSettings />)
 
 export default MenuSettings
