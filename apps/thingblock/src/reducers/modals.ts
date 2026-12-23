@@ -1,6 +1,7 @@
 const OPEN_MODAL = 'scratch-gui/modals/OPEN_MODAL'
 const CLOSE_MODAL = 'scratch-gui/modals/CLOSE_MODAL'
 
+export const MODAL_ABOUT = 'aboutModal'
 export const MODAL_BOARD_LIBRARY = 'boardLibrary'
 export const MODAL_DEBUG = 'debugModal'
 export const MODAL_EXTENSION_LIBRARY = 'extensionLibrary'
@@ -11,6 +12,7 @@ export const MODAL_SETTINGS = 'settingsModal'
 export const MODAL_TIPS_LIBRARY = 'tipsLibrary'
 
 export type Modal =
+  | typeof MODAL_ABOUT
   | typeof MODAL_BOARD_LIBRARY
   | typeof MODAL_DEBUG
   | typeof MODAL_EXTENSION_LIBRARY
@@ -29,6 +31,7 @@ interface ModalsAction {
 }
 
 export const modalsInitialState: ModalsState = {
+  [MODAL_ABOUT]: false,
   [MODAL_BOARD_LIBRARY]: false,
   [MODAL_DEBUG]: false,
   [MODAL_EXTENSION_LIBRARY]: false,
@@ -53,6 +56,7 @@ const reducer = (state = modalsInitialState, action: ModalsAction): ModalsState 
 const openModal = (modal: Modal): ModalsAction => ({ type: OPEN_MODAL, modal })
 const closeModal = (modal: Modal): ModalsAction => ({ type: CLOSE_MODAL, modal })
 
+export const openAboutModal = () => openModal(MODAL_ABOUT)
 export const openBoardLibrary = () => openModal(MODAL_BOARD_LIBRARY)
 export const openDebugModal = () => openModal(MODAL_DEBUG)
 export const openExtensionLibrary = () => openModal(MODAL_EXTENSION_LIBRARY)
@@ -61,6 +65,7 @@ export const openPeripheralLibrary = () => openModal(MODAL_PERIPHERAL_LIBRARY)
 export const openConnectionModal = () => openModal(MODAL_CONNECTION)
 export const openSettingsModal = () => openModal(MODAL_SETTINGS)
 export const openTipsLibrary = () => openModal(MODAL_TIPS_LIBRARY)
+export const closeAboutModal = () => closeModal(MODAL_ABOUT)
 export const closeBoardLibrary = () => closeModal(MODAL_BOARD_LIBRARY)
 export const closeDebugModal = () => closeModal(MODAL_DEBUG)
 export const closeExtensionLibrary = () => closeModal(MODAL_EXTENSION_LIBRARY)

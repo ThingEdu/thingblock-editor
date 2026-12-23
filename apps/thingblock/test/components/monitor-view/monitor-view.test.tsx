@@ -48,6 +48,24 @@ test('scrolled up, the Latest button scrolls back to the newest line and hides',
   expect(screen.queryByRole('button', { name: 'Scroll to latest output' })).toBeNull()
 })
 
+test('the line to send shows only for a board or a question from the program', () => {
+  const { rerender } = renderMonitor()
+
+  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  rerender({ canSend: true })
+  expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy()
+  rerender({ canSend: false, prompt: 'Ready?' })
+  expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy()
+})
+
+test('an empty monitor says where the output will show', () => {
+  const { rerender } = renderMonitor({ logs: [] })
+
+  expect(screen.getByText('Output appears here.')).toBeTruthy()
+  rerender({ logs: [{ message: 'first' }] })
+  expect(screen.queryByText('Output appears here.')).toBeNull()
+})
+
 test('a question shows above the input, which asks for an answer', () => {
   renderMonitor({ prompt: 'What is your name?' })
 
@@ -56,7 +74,7 @@ test('a question shows above the input, which asks for an answer', () => {
 })
 
 test('an empty line is sent only as the answer to a question, even one without text', () => {
-  const { onSend, rerender } = renderMonitor()
+  const { onSend, rerender } = renderMonitor({ canSend: true })
 
   send()
   expect(onSend).not.toHaveBeenCalled()
@@ -66,7 +84,7 @@ test('an empty line is sent only as the answer to a question, even one without t
 })
 
 test('a new question clears what was typed', () => {
-  const { rerender } = renderMonitor()
+  const { rerender } = renderMonitor({ canSend: true })
 
   fireEvent.change(screen.getByPlaceholderText('Send message...'), { target: { value: 'half-typed' } })
   rerender({ prompt: 'Are you ready?' })

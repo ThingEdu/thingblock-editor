@@ -2,7 +2,9 @@ import classNames from 'classnames'
 import { defineMessage, useIntl } from 'react-intl'
 import { useAppDispatch, useAppSelector } from '../../app/store'
 import { useVm } from '../../hooks/use-vm'
+import { isThingEduShell } from '../../lib/desktop-host'
 import { openBoardLibrary } from '../../reducers/modals'
+import BarIcon from '../menu-bar/bar-icon'
 import menuBarStyles from '../menu-bar/menu-bar.module.css'
 import styles from './menu-board.module.css'
 
@@ -25,7 +27,8 @@ interface DeviceListEntry {
 }
 
 /**
- * The menu bar's board button, naming the selected board; it opens the board library.
+ * The menu bar's board button, naming the selected board; it opens the board library. In the ThingEdu shell it shows the
+ * board's name alone.
  * @returns The button.
  */
 const MenuBoard = () => {
@@ -44,6 +47,8 @@ const MenuBoard = () => {
     ? intl.formatMessage(boardMenuMessage, { boardName: selectedDevice.name })
     : intl.formatMessage(selectBoardMessage)
 
+  const isShell = isThingEduShell()
+
   return (
     <div className={styles.container}>
       <button
@@ -51,7 +56,9 @@ const MenuBoard = () => {
         aria-label={label}
         onClick={() => dispatch(openBoardLibrary())}
       >
-        <span className={styles.label}>{label}</span>
+        {isShell && <BarIcon name="board" size={22} />}
+        <span className={styles.label}>{isShell && selectedDevice ? selectedDevice.name : label}</span>
+        {isShell && <BarIcon name="down" size={18} />}
       </button>
     </div>
   )
