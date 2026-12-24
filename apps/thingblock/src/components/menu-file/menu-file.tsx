@@ -99,6 +99,12 @@ const MenuFile = () => {
     }
   }, [vm])
 
+  // The menu is done once an item is chosen
+  const choose = (action: () => void) => () => {
+    handleOnClose()
+    action()
+  }
+
   const handleClickNew = async () => {
     if (store.getState().scratchGui.projectChanged && !(await confirmReplaceProject(intl))) return
     dispatch(requestNewProject())
@@ -123,7 +129,11 @@ const MenuFile = () => {
       <div className={menuBarStyles.menuBarMenu}>
         <Menu open={isExpanded()} place={isRtl ? 'left' : 'right'} onRequestClose={handleOnClose}>
           <MenuSection>
-            <MenuItem onClick={() => void handleClickNew()} isDataMenuItem onParentKeyDown={handleKeyDownOpenMenu}>
+            <MenuItem
+              onClick={choose(() => void handleClickNew())}
+              isDataMenuItem
+              onParentKeyDown={handleKeyDownOpenMenu}
+            >
               <FormattedMessage
                 defaultMessage="New"
                 description="Menu bar item for creating a new project"
@@ -136,9 +146,9 @@ const MenuFile = () => {
               <MenuItem
                 className={cloud.canSave ? undefined : menuBarStyles.disabled}
                 isDisabled={!cloud.canSave}
-                onClick={() => {
+                onClick={choose(() => {
                   if (cloud.canSave) showHomeWindow('projects')
-                }}
+                })}
                 isDataMenuItem
                 onParentKeyDown={handleKeyDownOpenMenu}
               >
@@ -154,7 +164,11 @@ const MenuFile = () => {
                 )}
               </MenuItem>
             ) : null}
-            <MenuItem onClick={() => void loadFromComputer()} isDataMenuItem onParentKeyDown={handleKeyDownOpenMenu}>
+            <MenuItem
+              onClick={choose(() => void loadFromComputer())}
+              isDataMenuItem
+              onParentKeyDown={handleKeyDownOpenMenu}
+            >
               {isShell ? (
                 <FormattedMessage
                   defaultMessage="Open a file…"
@@ -165,7 +179,7 @@ const MenuFile = () => {
                 intl.formatMessage(sharedMessages.loadFromComputerTitle)
               )}
             </MenuItem>
-            <MenuItem onClick={() => void save(false)} isDataMenuItem onParentKeyDown={handleKeyDownOpenMenu}>
+            <MenuItem onClick={choose(() => void save(false))} isDataMenuItem onParentKeyDown={handleKeyDownOpenMenu}>
               <FormattedMessage
                 defaultMessage="Save"
                 description="Menu bar item for saving the project to its file on the computer (asks where the first time)"
@@ -173,7 +187,7 @@ const MenuFile = () => {
               />
               <span className={menuBarStyles.menuShortcut}>{isMac ? '⌘S' : 'Ctrl+S'}</span>
             </MenuItem>
-            <MenuItem onClick={() => void save(true)} isDataMenuItem onParentKeyDown={handleKeyDownOpenMenu}>
+            <MenuItem onClick={choose(() => void save(true))} isDataMenuItem onParentKeyDown={handleKeyDownOpenMenu}>
               <FormattedMessage
                 defaultMessage="Save as…"
                 description="Menu bar item for saving the project to a new file chosen on the computer"

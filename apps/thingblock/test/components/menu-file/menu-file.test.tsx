@@ -58,3 +58,17 @@ test('Ctrl+S saves to the project file, and Ctrl+Shift+S saves as', () => {
 
   expect(vi.mocked(saveProject).mock.calls.map(([options]) => options.saveAs)).toEqual([false, true])
 })
+
+test.each(['New', 'Save', 'Save as…'])('the menu closes once “%s” is chosen', (item) => {
+  renderInEditor(
+    <MenuRefProvider>
+      <MenuFile />
+    </MenuRefProvider>,
+  )
+  const button = screen.getByRole('button', { name: 'File menu' })
+  fireEvent.click(button)
+
+  fireEvent.click(screen.getByText(item))
+
+  expect(button.getAttribute('aria-expanded')).toBe('false')
+})
