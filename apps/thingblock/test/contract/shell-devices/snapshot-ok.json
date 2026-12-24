@@ -37,6 +37,19 @@
         }
       ],
       "capabilities": ["power"]
+    },
+    {
+      "id": "fan1",
+      "name": "Quạt",
+      "kind": "fan",
+      "room": null,
+      "channels": [
+        {
+          "element": 0,
+          "label": "Quạt"
+        }
+      ],
+      "capabilities": ["power", "speed"]
     }
   ],
   "states": {
@@ -50,6 +63,11 @@
       "on": {
         "1": false,
         "2": true
+      }
+    },
+    "fan1": {
+      "on": {
+        "0": false
       }
     }
   }

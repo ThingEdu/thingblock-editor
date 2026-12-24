@@ -11,7 +11,7 @@
  *   show_home_window({ target: 'devices' })                    -> void
  *
  * `retry` is true only when the user pressed "Retry" on a device that did not answer: the shell then sends although the
- * device is in its 10 second no-answer pause (ADR-12 D5). The shell announces a new intent by dispatching the DOM event
+ * device is in its 10 second no-answer pause (ADR-12 D5); every other limit still applies. The shell announces a new intent by dispatching the DOM event
  * `thingedu:intent` on the editor's window; the editor also takes it when its window gets the focus.
  */
 
@@ -28,10 +28,6 @@ export const SNAPSHOT_STATUSES = [
 
 export type SnapshotStatus = (typeof SNAPSHOT_STATUSES)[number]
 
-export const CAPABILITIES = ['power', 'brightness', 'color', 'color_temp'] as const
-
-export const DEVICE_KINDS = ['light', 'switch', 'plug', 'curtain', 'presence'] as const
-
 export interface ShellFeatures {
   saturation: boolean
   colorTemp: boolean
@@ -42,10 +38,12 @@ export interface ShellFeatures {
 export interface ShellDevice {
   id: string
   name: string
-  kind: (typeof DEVICE_KINDS)[number]
+  /** Open: the shell also reports `fan`, `button`, `sensor`, and may add more. */
+  kind: string
   room?: string | null
   channels: { element: number; label: string }[]
-  capabilities: (typeof CAPABILITIES)[number][]
+  /** Open too; the blocks use `power`, `brightness` and `color`, and ignore the rest. */
+  capabilities: string[]
 }
 
 export interface ShellDeviceState {
@@ -78,7 +76,8 @@ export interface ControlRequest {
 
 export type ControlResult = 'sent' | 'dropped'
 
-export const CONTROL_ERRORS = ['refused', 'no_answer', 'not_found', 'stale', 'unavailable'] as const
+/** The only strings `editor_devices_control` rejects with; a rate limit is the result `dropped`, not an error. */
+export const CONTROL_ERRORS = ['refused', 'no_answer', 'not_found', 'stale', 'not_allowed', 'unavailable'] as const
 
 export interface DeviceIntent {
   kind: 'device'
@@ -118,7 +117,7 @@ const deviceProblems = (device: unknown, at: string): string[] => {
   const problems: string[] = []
   if (typeof device.id !== 'string' || !device.id || device.id.includes('#')) problems.push(`${at}.id`)
   if (typeof device.name !== 'string') problems.push(`${at}.name`)
-  if (!oneOf(DEVICE_KINDS, device.kind)) problems.push(`${at}.kind`)
+  if (typeof device.kind !== 'string') problems.push(`${at}.kind`)
   if (device.room !== undefined && device.room !== null && typeof device.room !== 'string')
     problems.push(`${at}.room`)
   if (
@@ -127,7 +126,7 @@ const deviceProblems = (device: unknown, at: string): string[] => {
   ) {
     problems.push(`${at}.channels`)
   }
-  if (!Array.isArray(device.capabilities) || !device.capabilities.every((c) => oneOf(CAPABILITIES, c))) {
+  if (!Array.isArray(device.capabilities) || !device.capabilities.every((c) => typeof c === 'string')) {
     problems.push(`${at}.capabilities`)
   }
   return problems

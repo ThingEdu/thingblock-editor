@@ -34,13 +34,13 @@ const controlError = (code: unknown) => {
       return providerError(404, 'NOT_FOUND')
     case 'stale':
       return providerError(409, 'STALE')
-    case 'busy':
-      return providerError(429, 'DROPPED')
-    case 'student':
     case 'not_allowed':
       return providerError(403, 'NOT_ALLOWED')
-    default:
+    case 'unavailable':
       return providerError(0, 'UNAVAILABLE')
+    default:
+      // Such as a shell without the command: that command failed, the service is not lost
+      return providerError(500, 'UNKNOWN')
   }
 }
 
@@ -83,7 +83,8 @@ export const createShellIotProvider = (
     },
     context,
     selectContext: context,
-    devices: async () => usable(await source.recent()).devices,
+    // A kind or capability the VM has no name for is carried along and ignored
+    devices: async () => usable(await source.recent()).devices as Awaited<ReturnType<IotProvider['devices']>>,
     states: async () => usable(await source.read()).states,
     control: async (deviceId, command: Command, options) => {
       // Not one of the shell's commands
@@ -98,8 +99,8 @@ export const createShellIotProvider = (
         })) as ControlResult
       } catch (error) {
         const failure = controlError(codeOf(error))
-        // The account or its rights changed: the next snapshot says how
-        if (failure.status === 403 || failure.status === 409) void source.read().catch(() => {})
+        // The account, its rights or the service changed: the next snapshot says how
+        if ([0, 403, 409].includes(failure.status)) void source.read().catch(() => {})
         throw failure
       }
       if (result === 'dropped') throw providerError(429, 'DROPPED')

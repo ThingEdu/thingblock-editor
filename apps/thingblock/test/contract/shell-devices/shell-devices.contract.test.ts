@@ -31,7 +31,21 @@ test('the statuses and errors are those of ADR-12', () => {
   expect([...SNAPSHOT_STATUSES].sort()).toEqual(
     ['ok', 'loading', 'student', 'signed_out', 'need_open', 'no_location', 'unsupported', 'unavailable'].sort(),
   )
-  expect([...CONTROL_ERRORS].sort()).toEqual(['refused', 'no_answer', 'not_found', 'stale', 'unavailable'].sort())
+  expect([...CONTROL_ERRORS].sort()).toEqual(
+    ['refused', 'no_answer', 'not_found', 'stale', 'not_allowed', 'unavailable'].sort(),
+  )
+})
+
+// The shell reports kinds the editor has no name for, such as a fan or a button, and may add more
+test('a kind or capability the editor does not know refuses nothing', () => {
+  const snapshot = {
+    status: 'ok',
+    epoch: 1,
+    features: { saturation: false, colorTemp: false, online: false, contexts: false },
+    devices: [{ id: 'f', name: 'Fan', kind: 'fan', channels: [], capabilities: ['power', 'speed'] }],
+    states: {},
+  }
+  expect(snapshotProblems(snapshot)).toEqual([])
 })
 
 test('a result that is not a snapshot is refused', () => {

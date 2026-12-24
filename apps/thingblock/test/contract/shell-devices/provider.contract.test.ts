@@ -95,12 +95,26 @@ describe('the shell’s provider, its own rules', () => {
     ['no_answer', 504, 'NO_ANSWER'],
     ['not_found', 404, 'NOT_FOUND'],
     ['stale', 409, 'STALE'],
+    ['not_allowed', 403, 'NOT_ALLOWED'],
     ['unavailable', 0, 'UNAVAILABLE'],
   ])('a command rejected with %s', async (reject, status, code) => {
     const { shell, provider } = setup()
     shell.answer = { reject }
     await expect(provider.control('at20', { action: 'toggle' })).rejects.toMatchObject({ status, code })
   })
+
+  // Such as the message of a shell without the command: that one command failed, the service is not lost
+  test.each(['Command editor_devices_control not found', 'busy', 'student'])(
+    'an unknown code, %s, concerns that command only',
+    async (reject) => {
+      const { shell, provider } = setup()
+      shell.answer = { reject }
+      await expect(provider.control('at20', { action: 'toggle' })).rejects.toMatchObject({
+        status: 500,
+        code: 'UNKNOWN',
+      })
+    },
+  )
 
   test('a dropped command is left out quietly', async () => {
     const { shell, provider } = setup()
