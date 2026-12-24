@@ -1,0 +1,56 @@
+{
+  "status": "ok",
+  "epoch": 1,
+  "features": {
+    "saturation": false,
+    "colorTemp": false,
+    "online": false,
+    "contexts": false
+  },
+  "devices": [
+    {
+      "id": "at20",
+      "name": "Đèn âm trần AT20",
+      "kind": "light",
+      "room": "Bàn lắp ráp",
+      "channels": [
+        {
+          "element": 0,
+          "label": "Đèn"
+        }
+      ],
+      "capabilities": ["power", "brightness"]
+    },
+    {
+      "id": "sw3",
+      "name": "Công tắc 3 kênh",
+      "kind": "switch",
+      "room": null,
+      "channels": [
+        {
+          "element": 1,
+          "label": "Đèn bảng"
+        },
+        {
+          "element": 2,
+          "label": "Quạt mô hình"
+        }
+      ],
+      "capabilities": ["power"]
+    }
+  ],
+  "states": {
+    "at20": {
+      "on": {
+        "0": false
+      },
+      "brightness": 60
+    },
+    "sw3": {
+      "on": {
+        "1": false,
+        "2": true
+      }
+    }
+  }
+}

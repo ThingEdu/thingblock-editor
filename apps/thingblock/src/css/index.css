@@ -16,6 +16,17 @@ body,
   min-height: 480px;
 }
 
+/* The ThingEdu shell (see lib/desktop-host.ts): a taller top bar, and a window that can be 900px wide */
+html[data-thingedu-back] {
+  --menu-bar-height: 3.5rem;
+}
+
+html[data-thingedu-back],
+html[data-thingedu-back] body,
+html[data-thingedu-back] #app {
+  min-width: 900px;
+}
+
 * {
   box-sizing: border-box;
 }

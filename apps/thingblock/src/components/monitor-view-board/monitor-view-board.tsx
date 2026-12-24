@@ -42,6 +42,7 @@ const MonitorViewBoard = (props: MonitorViewBoardProps) => {
 
   return (
     <MonitorView
+      canSend
       baudRate={baudRate}
       fill={fill}
       logs={logs}

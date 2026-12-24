@@ -1,5 +1,5 @@
 import type { ComponentType, ReactElement } from 'react'
-import { FormattedMessage } from 'react-intl'
+import { defineMessage, FormattedMessage, type MessageDescriptor } from 'react-intl'
 import ExtensionPaneCameraAi from '../../components/extension-pane-camera-ai/extension-pane-camera-ai'
 import ExtensionPaneThingbotTelemetrix from '../../components/extension-pane-thingbot-telemetrix/extension-pane-thingbot-telemetrix'
 import cameraAiInsetIconURL from './camera-ai/camera-ai-small.svg'
@@ -15,6 +15,8 @@ export type Requirement = 'bluetooth' | 'webcam'
 /** An entry in the extension library. */
 export interface ExtensionInfo {
   name: string
+  /** For a name that is translated; `name` is then its English text. */
+  nameMessage?: MessageDescriptor
   extensionId: string
   iconURL: string
   insetIconURL: string
@@ -100,13 +102,18 @@ const extensions: ExtensionInfo[] = [
     ),
   },
   {
-    name: 'Thing IoT',
+    name: 'Devices',
+    nameMessage: defineMessage({
+      id: 'gui.extension.thingIot.name',
+      defaultMessage: 'Devices',
+      description: 'Name of the extension for real devices',
+    }),
     extensionId: 'thingIot',
     iconURL: thingIotIconURL,
     insetIconURL: thingIotInsetIconURL,
     description: (
       <FormattedMessage
-        defaultMessage="Program the lights and switches of your class with your ThingEdu account (Live mode)."
+        defaultMessage="Program real lights and switches."
         description="Description for the Thing IoT extension"
         id="gui.extension.thingIot.description"
       />

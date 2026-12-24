@@ -7,11 +7,13 @@ import { useFileUploader } from '../../hooks/use-file-uploader'
 import { useMenuNavigation } from '../../hooks/use-menu-navigation'
 import { useVm } from '../../hooks/use-vm'
 import dropdownCaret from '../../lib/assets/icon--dropdown-caret.svg'
+import { isThingEduShell } from '../../lib/desktop-host'
 import { confirmReplaceProject } from '../../lib/project/native-dialogs'
 import { showFileInWindowTitle, trackProjectLoads } from '../../lib/project/project-file'
 import saveProject from '../../lib/project/save-project'
 import sharedMessages from '../../lib/shared-messages'
 import { requestNewProject } from '../../reducers/project-state'
+import BarIcon from '../menu-bar/bar-icon'
 import menuBarStyles from '../menu-bar/menu-bar.module.css'
 import Menu, { MenuItem, MenuSection } from '../menu/menu'
 import fileIcon from './icon--file.svg'
@@ -35,6 +37,8 @@ const MenuFile = () => {
   const store = useStore<RootState>()
   const vm = useVm()
   const isRtl = useAppSelector((state) => state.locales.isRtl)
+  // The ThingEdu shell's bar shows the word alone, at every width
+  const isShell = isThingEduShell()
   const { loadFromComputer } = useFileUploader()
   const { menuRef, isExpanded, handleKeyDown, handleKeyDownOpenMenu, handleOnOpen, handleOnClose } =
     useMenuNavigation<HTMLButtonElement>()
@@ -92,11 +96,11 @@ const MenuFile = () => {
       ref={menuRef}
       onKeyDown={handleKeyDown}
     >
-      <img alt="" src={fileIcon} />
-      <span className={menuBarStyles.collapsibleLabel}>
+      {!isShell && <img alt="" src={fileIcon} />}
+      <span className={isShell ? undefined : menuBarStyles.collapsibleLabel}>
         <FormattedMessage defaultMessage="File" description="Text for file dropdown menu" id="gui.menuBar.file" />
       </span>
-      <img alt="" src={dropdownCaret} />
+      {isShell ? <BarIcon name="down" size={18} /> : <img alt="" src={dropdownCaret} />}
       <div className={menuBarStyles.menuBarMenu}>
         <Menu open={isExpanded()} place={isRtl ? 'left' : 'right'} onRequestClose={handleOnClose}>
           <MenuSection>
@@ -110,7 +114,15 @@ const MenuFile = () => {
           </MenuSection>
           <MenuSection>
             <MenuItem onClick={() => void loadFromComputer()} isDataMenuItem onParentKeyDown={handleKeyDownOpenMenu}>
-              {intl.formatMessage(sharedMessages.loadFromComputerTitle)}
+              {isShell ? (
+                <FormattedMessage
+                  defaultMessage="Open…"
+                  description="Menu item of the ThingEdu shell that opens a project file"
+                  id="gui.menuBar.open"
+                />
+              ) : (
+                intl.formatMessage(sharedMessages.loadFromComputerTitle)
+              )}
             </MenuItem>
             <MenuItem onClick={() => void save(false)} isDataMenuItem onParentKeyDown={handleKeyDownOpenMenu}>
               <FormattedMessage

@@ -187,3 +187,7 @@
   right: var(--space);
   bottom: var(--space);
 }
+
+.empty {
+  color: var(--text-primary-transparent);
+}

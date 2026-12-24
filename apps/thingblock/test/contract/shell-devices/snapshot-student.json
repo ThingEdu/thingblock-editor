@@ -1,0 +1,12 @@
+{
+  "status": "student",
+  "epoch": 1,
+  "features": {
+    "saturation": false,
+    "colorTemp": false,
+    "online": false,
+    "contexts": false
+  },
+  "devices": [],
+  "states": {}
+}

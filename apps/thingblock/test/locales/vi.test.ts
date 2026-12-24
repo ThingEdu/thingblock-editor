@@ -22,6 +22,17 @@ const REQUIRED: (keyof typeof vi)[] = [
   // Live mode and Arduino pin blocks, which the VM resolves from the editor's messages.
   'thingbotTelemetrix.controlDC',
   'arduino.digitalRead',
+  // The desktop app's top bar, its menus and the empty serial monitor.
+  'gui.menuBar.file',
+  'gui.menuBar.open',
+  'gui.menuBar.backToHome',
+  'gui.menuBar.appearance',
+  'gui.settingsModal.blockTheme',
+  'gui.serialLog.empty',
+  'gui.connection.auto-scanning.updatePeripheralPrompt',
+  'gui.aria.clearButton',
+  'gui.settingsModal.cloudClientDescription',
+  'gui.sharedMessages.sprite',
 ]
 
 test.each(REQUIRED)('%s has a Vietnamese translation', (id) => {

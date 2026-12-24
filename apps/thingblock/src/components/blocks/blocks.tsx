@@ -9,6 +9,10 @@ import { registerCodeFlush } from '../../lib/blocks/code-flush'
 import connectBlocks from '../../lib/blocks/connect-blocks'
 import { packCategoryToToolboxXML, type ToolboxCategory } from '../../lib/blocks/device-toolbox-xml'
 import makeToolboxXML from '../../lib/blocks/make-toolbox-xml'
+import { isThingEduShell } from '../../lib/desktop-host'
+import { registerBlocksActions } from '../../lib/devices/editor-actions'
+import { applyPaletteNotice, OPEN_DEVICES_CALLBACK } from '../../lib/devices/palette-notice'
+import type { DeviceUse } from '../../lib/devices/project-devices'
 import log from '../../lib/log'
 import { savePreference } from '../../lib/preferences/user-preferences'
 import { type ColorMode, DEFAULT_MODE, getBlocksMediaPath, getColorsForMode } from '../../lib/settings/color-mode'
@@ -139,6 +143,7 @@ export class Blocks extends Component<BlocksProps, { prompt: PromptState | null 
   private toolboxUpdateTimeout: ReturnType<typeof setTimeout> | null = null
   private generatedCodeTimeout: ReturnType<typeof setTimeout> | undefined
   private unregisterCodeFlush: (() => void) | null = null
+  private unregisterActions: (() => void) | null = null
 
   constructor(props: BlocksProps) {
     super(props)
@@ -208,6 +213,18 @@ export class Blocks extends Component<BlocksProps, { prompt: PromptState | null 
     toolboxWorkspace.registerButtonCallback('MAKE_A_LIST', varListButtonCallback('list'))
     toolboxWorkspace.registerButtonCallback('MAKE_A_PROCEDURE', () => {
       this.ScratchBlocks.ScratchProcedures.createProcedureDefCallback(this.workspace)
+    })
+
+    // The button of the Devices category's notice, in the ThingEdu shell
+    if (isThingEduShell()) {
+      // Blockly looks a flyout button's callback up on the main workspace
+      this.workspace.registerButtonCallback(OPEN_DEVICES_CALLBACK, () => {
+        window.__TAURI_INTERNALS__?.invoke('show_home_window', { target: 'devices' }).catch(() => {})
+      })
+    }
+    this.unregisterActions = registerBlocksActions({
+      showCategory: this.handleCategorySelected,
+      chooseDevice: this.chooseDevice,
     })
 
     this.renderedToolboxXML = this.props.toolboxXML
@@ -289,6 +306,7 @@ export class Blocks extends Component<BlocksProps, { prompt: PromptState | null 
   componentWillUnmount() {
     clearTimeout(this.generatedCodeTimeout)
     this.unregisterCodeFlush?.()
+    this.unregisterActions?.()
     this.detachVM()
     // Hide any open field editor and move Blockly focus to the workspace
     // root before disposing. Without this, BlockSvg.dispose() detects the
@@ -460,7 +478,9 @@ export class Blocks extends Component<BlocksProps, { prompt: PromptState | null 
     const dynamicBlocksXML = injectExtensionCategoryMode(
       vm.runtime.getBlocksXML(vm.workspace.editingTarget),
       this.props.colorMode,
-    ).filter((category) => boardMode || !BOARD_ONLY_CATEGORY_IDS.includes(category.id))
+    )
+      .filter((category) => boardMode || !BOARD_ONLY_CATEGORY_IDS.includes(category.id))
+      .map(applyPaletteNotice)
     // Append the selected device's active peripheral categories, in the device's `extensions`
     // order (its own hidden pack first). Empty in host mode, since the registry clears when no
     // device is selected.
@@ -623,6 +643,15 @@ export class Blocks extends Component<BlocksProps, { prompt: PromptState | null 
       const toolbox = this.toolbox()
       toolbox.setSelectedItem(toolbox.getToolboxItemById(categoryId))
     })
+  }
+
+  private chooseDevice = ({ targetId, blockId, field }: DeviceUse) => {
+    const vm = this.vmOf()
+    if (vm.workspace.editingTarget?.id !== targetId) vm.workspace.setEditingTarget(targetId)
+    const block = this.workspace.getBlockById(blockId)
+    if (!block) return
+    this.workspace.centerOnBlock(blockId)
+    block.getField(field)?.showEditor()
   }
 
   private handlePromptStart = (
