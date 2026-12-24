@@ -2,9 +2,10 @@ import { createRoot } from 'react-dom/client'
 import ReactModal from 'react-modal'
 import App from './app/app'
 import './css/index.css'
-import { markThingEduShell } from './lib/desktop-host'
+import { markThingEduShell, openNewWindowLinksThroughShell } from './lib/desktop-host'
 
 markThingEduShell()
+openNewWindowLinksThroughShell()
 
 const app = document.querySelector<HTMLElement>('#app')
 if (!app) throw new Error('main: #app element missing from index.html')

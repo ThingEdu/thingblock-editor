@@ -56,3 +56,23 @@ test('the device category and its labels read as agreed', () => {
   expect(vi['thingIot.setBrightness']).toContain('[LIGHT]')
   expect(vi['thingIot.setBrightness']).toContain('[VALUE]')
 })
+
+// The cards of "Add peripheral": every pack the library lists has a Vietnamese name and description.
+const manifests = import.meta.glob<{ default: { id: string; hidden?: boolean } }>(
+  '../../../../packages/thingblock-resource/src/extensions/peripheral/*/manifest.ts',
+  { eager: true },
+)
+
+test('every listed peripheral reads in Vietnamese', () => {
+  const listed = Object.values(manifests)
+    .map((m) => m.default)
+    .filter((m) => !m.hidden)
+  expect(listed.length).toBeGreaterThan(10)
+  const keys = listed.flatMap((m) => [`peripheral.${m.id}.name`, `peripheral.${m.id}.description`])
+  expect(keys.filter((key) => !(key in vi))).toEqual([])
+})
+
+// A deleted device, or one of another place, is not "another account's" (spec AC16).
+test('the line about unknown devices says they are not in the account', () => {
+  expect(vi['gui.devices.foreign']).toBe('Thiết bị trong bài không còn trong tài khoản.')
+})
