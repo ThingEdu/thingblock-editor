@@ -17,19 +17,18 @@ export const markThingEduShell = () => {
 const WEB_LINK = /^https?:/
 
 /**
- * In the ThingEdu shell, opens new-window web links with `window.open`, which the shell sends to the system browser.
- * Otherwise the shell's opener script takes the click and calls a command the editor window may not use.
+ * In the ThingEdu shell, keeps new-window web links from the shell's own script on the body: it cancels the click and
+ * asks for a command the editor window may not use. Left alone, the webview asks for a new window, which the shell
+ * sends to the system browser.
  * @returns Removes the handling.
  */
 export const openNewWindowLinksThroughShell = () => {
-  // On the document, so that it runs before the shell's handler on the window, which skips handled clicks
+  // While the click goes down, so that nothing on the way up sees it
   const handle = (event: MouseEvent) => {
-    if (!isThingEduShell() || event.defaultPrevented || event.button !== 0) return
+    if (!isThingEduShell() || event.button !== 0) return
     const link = event.target instanceof Element ? event.target.closest('a') : null
-    if (link?.target !== '_blank' || !WEB_LINK.test(link.href)) return
-    event.preventDefault()
-    window.open(link.href, '_blank')
+    if (link?.target === '_blank' && WEB_LINK.test(link.href)) event.stopPropagation()
   }
-  document.addEventListener('click', handle)
-  return () => document.removeEventListener('click', handle)
+  document.addEventListener('click', handle, true)
+  return () => document.removeEventListener('click', handle, true)
 }
