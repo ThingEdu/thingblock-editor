@@ -135,6 +135,12 @@ class Runtime {
 
     /** Non-monitor threads running during the previous step, to detect run start/stop. */
     _nonMonitorThreadCount = 0;
+
+    /**
+     * An extension adds a check here to keep the project reported as running while it waits for something that
+     * only a stop ends, although no thread is left.
+     */
+    runHolds = new Set<() => boolean>();
     _lastStepDoneThreads: Thread[] | null = null;
     /** Emit a targets update at the end of the step. */
     _refreshTargets = false;
@@ -641,7 +647,9 @@ class Runtime {
         this.glows.update(doneThreads);
         // Count threads that finished this step, so a script that ran within one step still reports running
         const allThreads = [...this.threads, ...doneThreads];
-        this._emitProjectRunStatus(allThreads.length - this._getMonitorThreadCount(allThreads));
+        const scripts = allThreads.filter(thread => !thread.isHatCheck);
+        const held = [...this.runHolds].filter(holds => holds()).length;
+        this._emitProjectRunStatus(scripts.length - this._getMonitorThreadCount(scripts) + held);
         this._lastStepDoneThreads = doneThreads;
 
         if (this._refreshTargets) {
@@ -669,7 +677,7 @@ class Runtime {
         }
     }
 
-    /** Emits run start/stop when the count of running non-monitor threads moves between zero and non-zero. */
+    /** Emits run start/stop when the count of running scripts and holds moves between zero and non-zero. */
     _emitProjectRunStatus (nonMonitorThreadCount: number) {
         if (this._nonMonitorThreadCount === 0 && nonMonitorThreadCount > 0) {
             this.events.emit(RuntimeEvent.PROJECT_RUN_START);
