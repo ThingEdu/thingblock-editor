@@ -132,6 +132,8 @@ class ThingIotExtension implements Extension {
     _disposed = false;
     /** What device labels on the workspace were last drawn from. */
     _labels = '';
+    /** How often each device has been commanded, so that a read begun before a command is not believed. */
+    _commands: Record<string, number> = {};
     /** "when … turns …" hats that have seen their device in the other state. */
     _sawOther = new Set<string>();
 
@@ -290,6 +292,11 @@ class ThingIotExtension implements Extension {
         } catch (error) {
             if (generation !== this._generation) return;
             this._lost(error);
+            // Any other failure but a refused sign-in passes: a later attempt may well succeed.
+            if (this._status === 'signedOut' && (error as Partial<IotError> | null)?.status !== 401) {
+                this._status = 'unreachable';
+                this._menusChanged();
+            }
             // Unreachable while connecting: start over a bit later.
             if (this._status === 'unreachable') this._retryConnect();
             return;
@@ -378,9 +385,13 @@ class ThingIotExtension implements Extension {
     async pollStates () {
         const generation = this._generation;
         const run = this._run;
+        const commands = {...this._commands};
         try {
             const states = await this._provider().states();
             if (generation !== this._generation) return;
+            for (const [id, count] of Object.entries(this._commands)) {
+                if (count !== commands[id] && this._states[id]) states[id] = this._states[id];
+            }
             this._states = states;
             this._statesRun = run;
             if (this._status === 'unreachable' && this._listLoaded) {
@@ -584,7 +595,10 @@ class ThingIotExtension implements Extension {
             const state = await withDeadline(this._provider().control(deviceId, command, options));
             if (generation !== this._generation) return;
             // Shown at once by "is on?" and the reporters, without waiting for the next poll.
-            if (state) this._states = {...this._states, [deviceId]: state};
+            if (state) {
+                this._commands[deviceId] = (this._commands[deviceId] ?? 0) + 1;
+                this._states = {...this._states, [deviceId]: state};
+            }
             this.runtime?.events?.emit?.(ThingIotEvent.ANSWERED, {deviceId});
         } catch (error) {
             // Refused, rate-limited, offline or slow: the child's program goes on.
