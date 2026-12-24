@@ -1,5 +1,5 @@
 import classNames from 'classnames'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl'
 import { useAppDispatch, useAppSelector, useAppStore } from '../../app/store'
 import { useFileUploader } from '../../hooks/use-file-uploader'
@@ -7,7 +7,8 @@ import { useMenuNavigation } from '../../hooks/use-menu-navigation'
 import { useVm } from '../../hooks/use-vm'
 import dropdownCaret from '../../lib/assets/icon--dropdown-caret.svg'
 import { isThingEduShell } from '../../lib/desktop-host'
-import { showHomeWindow } from '../../lib/project/cloud-bridge'
+import { type CloudState, readCloudState, showHomeWindow } from '../../lib/project/cloud-bridge'
+import { cloudReasonMessage } from '../../lib/project/cloud-reason'
 import { confirmReplaceProject } from '../../lib/project/native-dialogs'
 import { showFileInWindowTitle, trackProjectLoads } from '../../lib/project/project-file'
 import { projectSaver } from '../../lib/project/project-saver'
@@ -23,6 +24,9 @@ const fileMenu = defineMessage({
   defaultMessage: 'File menu',
   description: 'accessibility label for file menu',
 })
+
+// Refusals that may pass, so the item stays to say why; with any other the account has no cloud list to go to
+const PASSING = ['offline', 'signed_out', 'other_account']
 
 const isMac = navigator.platform.includes('Mac')
 
@@ -42,6 +46,21 @@ const MenuFile = () => {
   const { loadFromComputer } = useFileUploader()
   const { menuRef, isExpanded, handleKeyDown, handleKeyDownOpenMenu, handleOnOpen, handleOnClose } =
     useMenuNavigation<HTMLButtonElement>()
+
+  // Read at the start and each time the menu opens: the network and the account change meanwhile
+  const [cloud, setCloud] = useState<CloudState | null>(null)
+  const open = isExpanded()
+  useEffect(() => {
+    if (!isShell) return
+    let current = true
+    void readCloudState().then((state) => {
+      if (current) setCloud(state)
+    })
+    return () => {
+      current = false
+    }
+  }, [isShell, open])
+  const listed = cloud !== null && (cloud.canSave || PASSING.includes(cloud.reason ?? ''))
 
   // Saves to the project's place, asking where the first time, or always with `saveAs`
   const save = useCallback((saveAs: boolean) => projectSaver(vm, store).save(saveAs), [vm, store])
@@ -113,9 +132,13 @@ const MenuFile = () => {
             </MenuItem>
           </MenuSection>
           <MenuSection>
-            {isShell ? (
+            {listed ? (
               <MenuItem
-                onClick={() => showHomeWindow('projects')}
+                className={cloud.canSave ? undefined : menuBarStyles.disabled}
+                isDisabled={!cloud.canSave}
+                onClick={() => {
+                  if (cloud.canSave) showHomeWindow('projects')
+                }}
                 isDataMenuItem
                 onParentKeyDown={handleKeyDownOpenMenu}
               >
@@ -124,6 +147,11 @@ const MenuFile = () => {
                   description="Menu item of the ThingEdu shell that goes to the list of cloud projects"
                   id="gui.menuBar.openMine"
                 />
+                {cloud.canSave ? null : (
+                  <span className={menuBarStyles.menuReason}>
+                    {intl.formatMessage(cloudReasonMessage(cloud.reason))}
+                  </span>
+                )}
               </MenuItem>
             ) : null}
             <MenuItem onClick={() => void loadFromComputer()} isDataMenuItem onParentKeyDown={handleKeyDownOpenMenu}>

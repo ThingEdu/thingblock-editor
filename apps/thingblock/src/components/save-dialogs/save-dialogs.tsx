@@ -4,7 +4,7 @@ import { defineMessages, type MessageDescriptor, useIntl } from 'react-intl'
 import { useAppSelector, useAppStore } from '../../app/store'
 import { useCloudProjects } from '../../hooks/use-cloud-projects'
 import { useVm } from '../../hooks/use-vm'
-import type { CloudReason } from '../../lib/project/cloud-bridge'
+import { cloudReasonMessage } from '../../lib/project/cloud-reason'
 import { projectSaver } from '../../lib/project/project-saver'
 import type { SaveDialog as Question } from '../../reducers/save-state'
 import Input from '../input/input'
@@ -17,27 +17,6 @@ const m = defineMessages({
   cloud: { id: 'gui.save.cloud', defaultMessage: 'Cloud', description: 'Save to the cloud' },
   computer: { id: 'gui.save.computer', defaultMessage: 'This computer', description: 'Save to a file' },
   computerHint: { id: 'gui.save.computerHint', defaultMessage: '.tb file', description: 'Under "This computer"' },
-  offline: { id: 'gui.save.reason.offline', defaultMessage: 'No network', description: 'Why the cloud is locked' },
-  student: {
-    id: 'gui.save.reason.student',
-    defaultMessage: 'Not yet for student accounts',
-    description: 'Why the cloud is locked',
-  },
-  signed_out: {
-    id: 'gui.save.reason.signedOut',
-    defaultMessage: 'Session expired',
-    description: 'Why the cloud is locked',
-  },
-  other_account: {
-    id: 'gui.save.reason.otherAccount',
-    defaultMessage: 'Signed in as another account',
-    description: 'Why the cloud is locked',
-  },
-  unavailable: {
-    id: 'gui.save.reason.unavailable',
-    defaultMessage: 'Not available yet',
-    description: 'Why the cloud is locked',
-  },
   save: { id: 'gui.save.save', defaultMessage: 'Save', description: 'Button that saves' },
   cancel: { id: 'gui.save.cancel', defaultMessage: 'Cancel', description: 'Button that closes a dialog' },
   toComputer: {
@@ -111,11 +90,6 @@ const m = defineMessages({
   retry: { id: 'gui.save.retry', defaultMessage: 'Retry', description: 'Tries saving again' },
 })
 
-const reasonMessage = (reason: CloudReason | null): MessageDescriptor =>
-  reason === 'offline' || reason === 'student' || reason === 'signed_out' || reason === 'other_account'
-    ? m[reason]
-    : m.unavailable
-
 type Answer = (choice: string | null, title?: string) => void
 
 // The first save: the project's name, and the cloud or this computer
@@ -155,7 +129,7 @@ const WhereDialog = ({ question, answer }: { question: Question & { kind: 'save'
         {place(
           'cloud',
           intl.formatMessage(m.cloud),
-          cloud.canSave ? (cloud.accountLabel ?? '') : intl.formatMessage(reasonMessage(cloud.reason)),
+          cloud.canSave ? (cloud.accountLabel ?? '') : intl.formatMessage(cloudReasonMessage(cloud.reason)),
           !cloud.canSave,
         )}
         {place('computer', intl.formatMessage(m.computer), intl.formatMessage(m.computerHint))}

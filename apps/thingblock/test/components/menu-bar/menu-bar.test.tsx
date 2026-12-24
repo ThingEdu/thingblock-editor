@@ -27,7 +27,8 @@ afterEach(() => {
   delete window.__THINGEDU_SHELL__
   delete document.documentElement.dataset.thingeduBack
   localStorage.clear()
-  invoke.mockClear()
+  invoke.mockReset()
+  invoke.mockImplementation(() => Promise.resolve(null))
 })
 
 const setUp = () => {
@@ -79,11 +80,13 @@ test('back asks the shell for its home screen', () => {
   expect(invoke).toHaveBeenCalledWith('show_home_window')
 })
 
-test('the File menu of the shell offers New, both ways to open, Save and Save as', () => {
+test('the File menu of the shell offers New, both ways to open, Save and Save as', async () => {
   inThingEduShell()
+  invoke.mockResolvedValue({ canSave: true, reason: null, accountLabel: null } as never)
   setUp()
 
   fireEvent.click(screen.getByRole('button', { name: 'File menu' }))
+  await screen.findByText('Open my projects…')
 
   for (const name of ['New', 'Open my projects…', 'Open a file…', 'Save', 'Save as…'])
     expect(screen.getByText(name)).toBeTruthy()
