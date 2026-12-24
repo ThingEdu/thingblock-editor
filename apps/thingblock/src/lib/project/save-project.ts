@@ -23,14 +23,14 @@ export const getProjectFilename = (curTitle: string | null, defaultTitle = proje
  * @param options.projectTitle The current project title.
  * @param options.dispatch Redux dispatch.
  * @param options.saveAs Always ask where to save.
- * @returns Where the project was saved, or null when cancelled or failed.
+ * @returns Where the project was saved, or whether it was cancelled or failed.
  */
 const saveProject = async (options: {
   saveProjectSb3: () => Promise<Blob>
   projectTitle: string | null
   dispatch: Dispatch<AlertsAction | ProjectTitleAction>
   saveAs?: boolean
-}): Promise<SavedProjectFile | null> => {
+}): Promise<SavedProjectFile | 'cancelled' | 'failed'> => {
   const { saveProjectSb3, projectTitle, dispatch, saveAs = false } = options
   try {
     const content = await saveProjectSb3()
@@ -38,7 +38,7 @@ const saveProject = async (options: {
       suggestedName: getProjectFilename(projectTitle),
       saveAs,
     })
-    if (!saved) return null // the user cancelled the dialog
+    if (!saved) return 'cancelled' // the user cancelled the dialog
     if (!saved.downloaded) {
       const title = getProjectTitleFromFilename(saved.name)
       if (title) dispatch(setProjectTitle(title))
@@ -51,7 +51,7 @@ const saveProject = async (options: {
     showAlertWithTimeout(dispatch, 'saveToFileError', {
       message: error instanceof Error ? error.message : String(error),
     })
-    return null
+    return 'failed'
   }
 }
 

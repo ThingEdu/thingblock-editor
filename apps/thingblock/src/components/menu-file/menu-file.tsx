@@ -1,16 +1,16 @@
 import classNames from 'classnames'
 import { useCallback, useEffect } from 'react'
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl'
-import { useStore } from 'react-redux'
-import { type RootState, useAppDispatch, useAppSelector } from '../../app/store'
+import { useAppDispatch, useAppSelector, useAppStore } from '../../app/store'
 import { useFileUploader } from '../../hooks/use-file-uploader'
 import { useMenuNavigation } from '../../hooks/use-menu-navigation'
 import { useVm } from '../../hooks/use-vm'
 import dropdownCaret from '../../lib/assets/icon--dropdown-caret.svg'
 import { isThingEduShell } from '../../lib/desktop-host'
+import { showHomeWindow } from '../../lib/project/cloud-bridge'
 import { confirmReplaceProject } from '../../lib/project/native-dialogs'
 import { showFileInWindowTitle, trackProjectLoads } from '../../lib/project/project-file'
-import saveProject from '../../lib/project/save-project'
+import { projectSaver } from '../../lib/project/project-saver'
 import sharedMessages from '../../lib/shared-messages'
 import { requestNewProject } from '../../reducers/project-state'
 import BarIcon from '../menu-bar/bar-icon'
@@ -34,7 +34,7 @@ const isMac = navigator.platform.includes('Mac')
 const MenuFile = () => {
   const intl = useIntl()
   const dispatch = useAppDispatch()
-  const store = useStore<RootState>()
+  const store = useAppStore()
   const vm = useVm()
   const isRtl = useAppSelector((state) => state.locales.isRtl)
   // The ThingEdu shell's bar shows the word alone, at every width
@@ -43,17 +43,17 @@ const MenuFile = () => {
   const { menuRef, isExpanded, handleKeyDown, handleKeyDownOpenMenu, handleOnOpen, handleOnClose } =
     useMenuNavigation<HTMLButtonElement>()
 
-  // Saves to the project's file, asking where the first time, or always with `saveAs`
-  const save = useCallback(
-    (saveAs: boolean) =>
-      saveProject({
-        saveProjectSb3: () => vm.project.saveSb3(),
-        projectTitle: store.getState().scratchGui.projectTitle,
-        dispatch,
-        saveAs,
-      }),
-    [vm, store, dispatch],
-  )
+  // Saves to the project's place, asking where the first time, or always with `saveAs`
+  const save = useCallback((saveAs: boolean) => projectSaver(vm, store).save(saveAs), [vm, store])
+
+  // The shell's "Save changes?" box saves through this
+  useEffect(() => {
+    if (!isShell) return
+    window.__thingblockHost = { save: () => projectSaver(vm, store).saveForShell() }
+    return () => {
+      delete window.__thingblockHost
+    }
+  }, [vm, store, isShell])
 
   useEffect(() => {
     const handleKeyPress = (event: KeyboardEvent) => {
@@ -113,11 +113,24 @@ const MenuFile = () => {
             </MenuItem>
           </MenuSection>
           <MenuSection>
+            {isShell ? (
+              <MenuItem
+                onClick={() => showHomeWindow('projects')}
+                isDataMenuItem
+                onParentKeyDown={handleKeyDownOpenMenu}
+              >
+                <FormattedMessage
+                  defaultMessage="Open my projects…"
+                  description="Menu item of the ThingEdu shell that goes to the list of cloud projects"
+                  id="gui.menuBar.openMine"
+                />
+              </MenuItem>
+            ) : null}
             <MenuItem onClick={() => void loadFromComputer()} isDataMenuItem onParentKeyDown={handleKeyDownOpenMenu}>
               {isShell ? (
                 <FormattedMessage
-                  defaultMessage="Open…"
-                  description="Menu item of the ThingEdu shell that opens a project file"
+                  defaultMessage="Open a file…"
+                  description="Menu item of the ThingEdu shell that opens a project file on this computer"
                   id="gui.menuBar.open"
                 />
               ) : (

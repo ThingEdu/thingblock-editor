@@ -234,3 +234,13 @@ body .alerts-container {
 :global(.ReactModal__Body--open) {
   overflow: hidden;
 }
+
+/* The line about a failed save, over the bottom of the workspace and clear of the palette. */
+.save-notices {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  /* Clear of the palette, unless that would leave too little room for the line */
+  left: max(72px, min(330px, 100% - 480px));
+  z-index: 30;
+}

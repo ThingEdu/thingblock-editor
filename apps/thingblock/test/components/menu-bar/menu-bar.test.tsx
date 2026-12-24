@@ -79,13 +79,14 @@ test('back asks the shell for its home screen', () => {
   expect(invoke).toHaveBeenCalledWith('show_home_window')
 })
 
-test('the File menu of the shell offers New, Open, Save and Save as', () => {
+test('the File menu of the shell offers New, both ways to open, Save and Save as', () => {
   inThingEduShell()
   setUp()
 
   fireEvent.click(screen.getByRole('button', { name: 'File menu' }))
 
-  for (const name of ['New', 'Open…', 'Save', 'Save as…']) expect(screen.getByText(name)).toBeTruthy()
+  for (const name of ['New', 'Open my projects…', 'Open a file…', 'Save', 'Save as…'])
+    expect(screen.getByText(name)).toBeTruthy()
 })
 
 test('the settings menu of the shell has Appearance, without the language or the link', () => {

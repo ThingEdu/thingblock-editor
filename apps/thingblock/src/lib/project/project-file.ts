@@ -31,6 +31,8 @@ interface ProjectLoadEvents {
 }
 
 let current: (ProjectFile & { handle: FileSystemFileHandle | null }) | null = null
+// The shell's card of the cloud project the open one is saved in (see `cloud-bridge.ts`)
+let cloudDoc: string | null = null
 let trackedEvents: ProjectLoadEvents | null = null
 
 const tauri = () => window.__TAURI_INTERNALS__ ?? null
@@ -51,11 +53,27 @@ export const forgetCurrentFile = () => {
   current = null
 }
 
+export const getCloudDoc = () => cloudDoc
+
+/**
+ * The open project is saved in the cloud, or no longer is. A project lives in one place: saving to the cloud forgets
+ * its file, and a file forgets its card.
+ * @param doc - The card, or null.
+ */
+export const setCloudDoc = (doc: string | null) => {
+  cloudDoc = doc
+  if (doc) current = null
+}
+
 const remember = (file: ProjectFile, handle: FileSystemFileHandle | null) => {
+  cloudDoc = null
   current = { ...file, handle }
 }
 
-const onProjectLoaded = forgetCurrentFile
+const onProjectLoaded = () => {
+  forgetCurrentFile()
+  cloudDoc = null
+}
 
 /**
  * Follows project loads on the VM event bus: every load forgets the current file. The VM reports the

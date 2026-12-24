@@ -29,7 +29,7 @@ test('after saving, says where and names the project after the file', async () =
   desktop('/Users/em/Xe dò line.tb')
   const dispatch = vi.fn()
   const saved = await saveProject({ saveProjectSb3: blob, projectTitle: 'Dự án ThingBlock', dispatch })
-  expect(saved?.path).toBe('/Users/em/Xe dò line.tb')
+  expect(saved).toMatchObject({ path: '/Users/em/Xe dò line.tb' })
   const actions = dispatch.mock.calls.map(([action]) => action as UnknownAction)
   expect(actions).toEqual(
     expect.arrayContaining([
@@ -50,7 +50,7 @@ test('after saving, says where and names the project after the file', async () =
 test('a cancelled dialog shows nothing', async () => {
   desktop(null)
   const dispatch = vi.fn()
-  await expect(saveProject({ saveProjectSb3: blob, projectTitle: 'x', dispatch })).resolves.toBeNull()
+  await expect(saveProject({ saveProjectSb3: blob, projectTitle: 'x', dispatch })).resolves.toBe('cancelled')
   expect(dispatch).not.toHaveBeenCalled()
 })
 
@@ -62,7 +62,7 @@ test('a failed save shows an error alert instead of throwing', async () => {
     ),
   }
   const dispatch = vi.fn()
-  await expect(saveProject({ saveProjectSb3: blob, projectTitle: 'x', dispatch })).resolves.toBeNull()
+  await expect(saveProject({ saveProjectSb3: blob, projectTitle: 'x', dispatch })).resolves.toBe('failed')
   expect(dispatch).toHaveBeenCalledWith(
     expect.objectContaining({ alertId: 'saveToFileError', data: { message: 'Permission denied' } }),
   )
