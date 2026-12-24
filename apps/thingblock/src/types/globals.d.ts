@@ -10,6 +10,8 @@ interface SaveFilePickerOptions {
 
 interface Window {
   __TAURI_INTERNALS__?: TauriInternals
+  /** Set by the ThingEdu app's shell, before the page's scripts. */
+  __THINGEDU_SHELL__?: unknown
   /** The editor's VM, in development, for the browser console. */
   thingblockVm?: import('@thingblock/thingblock-vm').default
   /** Hand frames Camera AI plays in place of the camera, set by development tools and tests; ignored in production. */
