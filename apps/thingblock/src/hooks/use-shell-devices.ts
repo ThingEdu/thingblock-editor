@@ -33,7 +33,7 @@ const messages = defineMessages({
   },
   open: {
     id: 'gui.devices.open',
-    defaultMessage: 'Open Devices',
+    defaultMessage: 'Open Smart devices',
     description: 'Button that opens the Devices screen of the app',
   },
 })

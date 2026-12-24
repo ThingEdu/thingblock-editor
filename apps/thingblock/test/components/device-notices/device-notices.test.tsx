@@ -37,7 +37,7 @@ describe('the Devices category’s notice', () => {
     shell.current = snapshotOf({ status, devices: [], states: {} })
     const { unmount } = renderInEditor(<DeviceNotices />)
     await waitFor(() => expect(getPaletteNotice()?.lines[0]).toBe(line))
-    expect(getPaletteNotice()?.action).toBe(opens ? 'Open Devices' : null)
+    expect(getPaletteNotice()?.action).toBe(opens ? 'Open Smart devices' : null)
     const { xml } = applyPaletteNotice(category)
     expect(xml).not.toContain('<block')
     expect(xml).toContain(`<label text="${line}"/>`)

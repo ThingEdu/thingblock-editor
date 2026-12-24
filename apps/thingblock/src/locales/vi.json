@@ -316,7 +316,7 @@
   "gui.devices.loading": "Đang tải thiết bị…",
   "gui.devices.empty": "Chưa có thiết bị.",
   "gui.devices.disconnected": "Chưa kết nối được thiết bị.",
-  "gui.devices.open": "Mở Thiết bị",
+  "gui.devices.open": "Mở Thiết bị thông minh",
   "gui.devices.noAnswer": "{name} không phản hồi.",
   "gui.devices.retry": "Thử lại",
   "gui.devices.foreign": "Bài này dùng thiết bị của tài khoản khác.",
