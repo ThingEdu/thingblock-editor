@@ -21,6 +21,7 @@ import MenuBar from '../menu-bar/menu-bar'
 import ModalConnection from '../modal-connection/modal-connection'
 import ModalDebug from '../modal-debug/modal-debug'
 import ModalSettings from '../modal-settings/modal-settings'
+import SaveDialogs from '../save-dialogs/save-dialogs'
 import SidePanel from '../side-panel/side-panel'
 import styles from './gui.module.css'
 import codeIcon from './icon--code.svg'
@@ -103,6 +104,7 @@ const Gui = () => {
       <Blocks />
       <ButtonExtension />
       {isShell ? <DeviceNotices className={styles.deviceNotices} /> : null}
+      {isShell ? <SaveDialogs className={styles.saveNotices} /> : null}
     </Box>
   )
 

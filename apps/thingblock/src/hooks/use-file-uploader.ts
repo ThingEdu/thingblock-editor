@@ -8,6 +8,7 @@ import { getProjectTitleFromFilename } from '../lib/project/sb-file-uploader-uti
 import { closeLoadingProject, openLoadingProject } from '../reducers/modals'
 import { LoadingState, onLoadedProject, requestProjectUpload } from '../reducers/project-state'
 import { setProjectTitle } from '../reducers/project-title'
+import { setSaveLocation } from '../reducers/save-state'
 import { useVm } from './use-vm'
 
 const messages = defineMessages({
@@ -91,6 +92,7 @@ export const useFileUploader = () => {
     if (await load(file.data, getProjectTitleFromFilename(file.name), messages.loadError)) {
       setCurrentFile(file)
       showFileInWindowTitle(file.name)
+      dispatch(setSaveLocation('computer'))
     }
   }
 

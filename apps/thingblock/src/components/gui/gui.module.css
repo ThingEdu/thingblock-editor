@@ -239,9 +239,20 @@ body .alerts-container {
 .device-notices {
   position: absolute;
   right: 16px;
-  bottom: 16px;
+  /* Above the line about a failed save, so the two never cover each other */
+  bottom: 64px;
   /* Clear of the palette, unless that would leave too little room for the lines */
   left: max(72px, min(330px, 100% - 480px));
   z-index: 30;
   pointer-events: none;
+}
+
+/* The line about a failed save, over the bottom of the workspace and clear of the palette. */
+.save-notices {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  /* Clear of the palette, unless that would leave too little room for the line */
+  left: max(72px, min(330px, 100% - 480px));
+  z-index: 30;
 }

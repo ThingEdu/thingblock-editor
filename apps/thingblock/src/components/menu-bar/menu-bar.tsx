@@ -11,6 +11,7 @@ import MenuBoard from '../menu-board/menu-board'
 import MenuEdit from '../menu-edit/menu-edit'
 import MenuFile from '../menu-file/menu-file'
 import MenuSettings from '../menu-settings/menu-settings'
+import SaveStatus from '../save-status/save-status'
 import BarIcon from './bar-icon'
 import MenuBarLogo from './menu-bar-logo'
 import styles from './menu-bar.module.css'
@@ -71,6 +72,7 @@ const ShellMenuBar = ({ className }: { className?: string }) => {
       </button>
       <MenuFile />
       <InputProjectTitle className={styles.shellTitle} />
+      <SaveStatus />
       <MenuBoard />
       <div className={styles.shellEnd}>
         <MenuSettings />
