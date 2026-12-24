@@ -71,6 +71,14 @@ export const ThingIdEvent = {
     SESSION_EXPIRED: 'THING_ID_SESSION_EXPIRED' // the server refused the token; the GUI signs out
 };
 
+/** The device blocks (extension `thingIot`) and the editor around them. */
+export const ThingIotEvent = {
+    PROVIDER: 'THING_IOT_PROVIDER', // (provider: IotProvider | null) devices now come from another source
+    DEFAULT_DEVICE: 'THING_IOT_DEFAULT_DEVICE', // (device: IotDefaultDevice | null) palette blocks start on it
+    NO_ANSWER: 'THING_IOT_NO_ANSWER', // ({deviceId, name, retry(): Promise<void>}) a command got no answer
+    ANSWERED: 'THING_IOT_ANSWERED' // ({deviceId}) a command to the device succeeded
+};
+
 /** Emitted by the board link about the connected board. */
 export const LinkEvent = {
     DEVICE_CONNECTED: 'DEVICE_CONNECTED',

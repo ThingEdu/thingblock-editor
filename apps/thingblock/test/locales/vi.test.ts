@@ -35,3 +35,13 @@ test('block arguments keep their [NAME] slots in translation', () => {
   expect(vi['arduino.digitalWrite']).toContain('[PIN]')
   expect(vi['arduino.digitalWrite']).toContain('[LEVEL]')
 })
+
+// The device blocks, which teach with real lights and switches.
+test('the device category and its labels read as agreed', () => {
+  expect(vi['thingIot.name']).toBe('Thiết bị')
+  expect(vi['thingIot.menu.unknown']).toBe('Thiết bị lạ')
+  expect(vi['thingIot.turn']).toContain('[DEVICE]')
+  expect(vi['thingIot.turn']).toContain('[STATE]')
+  expect(vi['thingIot.setBrightness']).toContain('[LIGHT]')
+  expect(vi['thingIot.setBrightness']).toContain('[VALUE]')
+})
