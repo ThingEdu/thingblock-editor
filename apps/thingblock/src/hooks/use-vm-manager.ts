@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useStore } from 'react-redux'
 import { type RootState, useAppDispatch, useAppSelector } from '../app/store'
+import { leaveProject } from '../lib/project/project-file'
 import { setProjectUnchanged } from '../reducers/project-changed'
 import { LoadingState, onLoadedProject, projectError } from '../reducers/project-state'
 import { useVm } from './use-vm'
@@ -31,6 +32,7 @@ export const useVmManager = () => {
   useEffect(() => {
     // A file is loaded by the file uploader, so only the default project is loaded here
     if (loadingState !== LoadingState.LOADING_VM_NEW_DEFAULT || !projectData) return
+    leaveProject()
     vm.project
       .load(projectData)
       .then(() => {

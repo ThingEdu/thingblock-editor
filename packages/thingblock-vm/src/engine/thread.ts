@@ -90,6 +90,8 @@ class Thread {
     isKilled = false;
     stackClick = false;
     updateMonitor = false;
+    /** The thread only evaluated an edge-activated hat that did not fire, so no script ran. */
+    isHatCheck = false;
     requestScriptGlowInFrame = false;
     blockGlowInFrame: string | null = null;
     /** Replaces the sequencer's WORK_TIME count while the thread is in warp mode. */

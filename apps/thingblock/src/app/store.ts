@@ -1,4 +1,4 @@
-import { useDispatch, useSelector } from 'react-redux'
+import { useDispatch, useSelector, useStore } from 'react-redux'
 import { type StoreEnhancer, combineReducers, legacy_createStore as createStore } from 'redux'
 import { detectLocale } from '../lib/preferences/detect-locale'
 import guiReducer, { buildInitialState } from '../reducers/gui'
@@ -41,6 +41,9 @@ export type EditorStore = ReturnType<typeof createEditorStore>
 
 /** `useSelector`, typed with the editor's state. */
 export const useAppSelector = useSelector.withTypes<RootState>()
+
+/** `useStore`, typed with the editor's store, for what works with the store outside a render. */
+export const useAppStore = useStore.withTypes<EditorStore>()
 
 /** `useDispatch`, typed with the editor's store. */
 export const useAppDispatch = useDispatch.withTypes<EditorStore['dispatch']>()

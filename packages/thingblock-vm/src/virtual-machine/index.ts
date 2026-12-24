@@ -5,10 +5,12 @@ import centralDispatch from '../dispatch/central-dispatch';
 import ExtensionManager from '../extension-support/extension-manager';
 import log from '../util/log';
 import Runtime from '../engine/runtime';
+import type {ThingIdSession} from '../engine/runtime';
 import type Variable from '../engine/variable';
 import {EventBus} from '../event/event-bus';
-import {RuntimeEvent, VMEvent} from '../event/event-name';
+import {RuntimeEvent, ThingIdEvent, ThingIotEvent, VMEvent} from '../event/event-name';
 import type {Emit} from '../event/type';
+import type {IotDefaultDevice, IotProvider} from '../extensions/scratch3_thing_iot/iot-provider';
 
 import DeviceManager from './device-manager';
 import LinkController from './link-controller';
@@ -78,6 +80,35 @@ export default class VirtualMachine {
         this.devices = new DeviceManager(this.runtime, emit, () => this.link.backend.resourceOrigin);
         this.link = new LinkController(this.runtime, this.devices);
         this.project = new ProjectIo(this.runtime, this.extensionManager, this.devices, this.workspace);
+    }
+
+    /**
+     * Tells extensions who is signed in to Thing ID (or that nobody is). Called by the GUI's menu bar.
+     * @param session - the sign-in, or null after signing out.
+     */
+    setThingIdSession (session: ThingIdSession | null): void {
+        this.runtime.thingIdSession = session;
+        this.events.emit(ThingIdEvent.SESSION, session);
+    }
+
+    /**
+     * Gives the device blocks another source of devices than id.thing.ai.vn. Call again with the same provider
+     * when its account, features or lock change.
+     * @param provider - the source, or null for the built-in web client.
+     */
+    setIotProvider (provider: IotProvider | null): void {
+        this.runtime.iotProvider?.stop?.();
+        this.runtime.iotProvider = provider;
+        this.events.emit(ThingIotEvent.PROVIDER, provider);
+    }
+
+    /**
+     * Makes the palette's device blocks start on a device. The project is not changed.
+     * @param device - the device, or null for the first one.
+     */
+    setIotDefaultDevice (device: IotDefaultDevice | null): void {
+        this.runtime.iotDefaultDevice = device;
+        this.events.emit(ThingIotEvent.DEFAULT_DEVICE, device);
     }
 
     /** Start running the VM - do this before anything else. */

@@ -39,6 +39,16 @@
   flex-direction: column;
 }
 
+/* The ThingEdu shell's window can be 900px wide: the workspace then shrinks, and the side panel narrows to its minimum */
+.shell .editor-wrapper {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.shell > aside {
+  max-width: max(360px, calc(100% - 540px));
+}
+
 /* Body of the tabs */
 .tabs {
   position: relative;
@@ -223,4 +233,26 @@ body .alerts-container {
 */
 :global(.ReactModal__Body--open) {
   overflow: hidden;
+}
+
+/* Lines about real devices, over the bottom of the workspace and clear of the palette. */
+.device-notices {
+  position: absolute;
+  right: 16px;
+  /* Above the line about a failed save, so the two never cover each other */
+  bottom: 64px;
+  /* Clear of the palette, unless that would leave too little room for the lines */
+  left: max(72px, min(330px, 100% - 480px));
+  z-index: 30;
+  pointer-events: none;
+}
+
+/* The line about a failed save, over the bottom of the workspace and clear of the palette. */
+.save-notices {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  /* Clear of the palette, unless that would leave too little room for the line */
+  left: max(72px, min(330px, 100% - 480px));
+  z-index: 30;
 }

@@ -1,9 +1,11 @@
 import type { ComponentType, ReactElement } from 'react'
-import { FormattedMessage } from 'react-intl'
+import { defineMessage, FormattedMessage, type MessageDescriptor } from 'react-intl'
 import ExtensionPaneCameraAi from '../../components/extension-pane-camera-ai/extension-pane-camera-ai'
 import ExtensionPaneThingbotTelemetrix from '../../components/extension-pane-thingbot-telemetrix/extension-pane-thingbot-telemetrix'
 import cameraAiInsetIconURL from './camera-ai/camera-ai-small.svg'
 import cameraAiIconURL from './camera-ai/camera-ai.svg'
+import thingIotInsetIconURL from './thing-iot/thing-iot-small.svg'
+import thingIotIconURL from './thing-iot/thing-iot.svg'
 import thingbotTelemetrixInsetIconURL from './thingbot-telemetrix/thingbot-telemetrix-small.svg'
 import thingbotTelemetrixIconURL from './thingbot-telemetrix/thingbot-telemetrix.svg'
 
@@ -13,6 +15,8 @@ export type Requirement = 'bluetooth' | 'webcam'
 /** An entry in the extension library. */
 export interface ExtensionInfo {
   name: string
+  /** For a name that is translated; `name` is then its English text. */
+  nameMessage?: MessageDescriptor
   extensionId: string
   iconURL: string
   insetIconURL: string
@@ -96,6 +100,25 @@ const extensions: ExtensionInfo[] = [
         id="gui.extension.thingbotTelemetrix.scanBeginMessage"
       />
     ),
+  },
+  {
+    name: 'Devices',
+    nameMessage: defineMessage({
+      id: 'gui.extension.thingIot.name',
+      defaultMessage: 'Devices',
+      description: 'Name of the extension for real devices',
+    }),
+    extensionId: 'thingIot',
+    iconURL: thingIotIconURL,
+    insetIconURL: thingIotInsetIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Program real lights and switches."
+        description="Description for the Thing IoT extension"
+        id="gui.extension.thingIot.description"
+      />
+    ),
+    featured: true,
   },
 ]
 

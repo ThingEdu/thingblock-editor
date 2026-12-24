@@ -1,0 +1,129 @@
+/* Tokens of the shell's design (dialog surface, ink, brand, muted, error). */
+.dialog {
+  box-sizing: border-box;
+  width: 420px;
+  max-width: calc(100% - 32px);
+  padding: 24px;
+  border: 0;
+  border-radius: 28px;
+  background: #f7f9fc;
+  color: #14213d;
+  box-shadow: 0 12px 40px rgb(20 33 61 / 25%);
+}
+
+.dialog::backdrop {
+  background: rgb(20 33 61 / 35%);
+}
+
+.title {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.text {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.places {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.place {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 16px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.place:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.chosen {
+  border-color: #2563eb;
+  background: #e8f0ff;
+}
+
+.place-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hint {
+  overflow-wrap: anywhere;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.button,
+.link {
+  border: 0;
+  background: none;
+  color: #2563eb;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button {
+  padding: 10px 14px;
+  border-radius: 999px;
+}
+
+.primary {
+  background: #2563eb;
+  color: #fff;
+}
+
+.danger {
+  color: #d92d45;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #fde8ea;
+  color: #8a1c2b;
+  font-size: 13px;
+  font-weight: 600;
+}

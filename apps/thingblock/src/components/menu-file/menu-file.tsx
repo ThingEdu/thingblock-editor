@@ -1,17 +1,20 @@
 import classNames from 'classnames'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl'
-import { useStore } from 'react-redux'
-import { type RootState, useAppDispatch, useAppSelector } from '../../app/store'
+import { useAppDispatch, useAppSelector, useAppStore } from '../../app/store'
 import { useFileUploader } from '../../hooks/use-file-uploader'
 import { useMenuNavigation } from '../../hooks/use-menu-navigation'
 import { useVm } from '../../hooks/use-vm'
 import dropdownCaret from '../../lib/assets/icon--dropdown-caret.svg'
+import { isThingEduShell } from '../../lib/desktop-host'
+import { type CloudState, readCloudState, showHomeWindow } from '../../lib/project/cloud-bridge'
+import { cloudReasonMessage } from '../../lib/project/cloud-reason'
 import { confirmReplaceProject } from '../../lib/project/native-dialogs'
 import { showFileInWindowTitle, trackProjectLoads } from '../../lib/project/project-file'
-import saveProject from '../../lib/project/save-project'
+import { projectSaver } from '../../lib/project/project-saver'
 import sharedMessages from '../../lib/shared-messages'
 import { requestNewProject } from '../../reducers/project-state'
+import BarIcon from '../menu-bar/bar-icon'
 import menuBarStyles from '../menu-bar/menu-bar.module.css'
 import Menu, { MenuItem, MenuSection } from '../menu/menu'
 import fileIcon from './icon--file.svg'
@@ -21,6 +24,9 @@ const fileMenu = defineMessage({
   defaultMessage: 'File menu',
   description: 'accessibility label for file menu',
 })
+
+// Refusals that may pass, so the item stays to say why; with any other the account has no cloud list to go to
+const PASSING = ['offline', 'signed_out', 'other_account']
 
 const isMac = navigator.platform.includes('Mac')
 
@@ -32,24 +38,41 @@ const isMac = navigator.platform.includes('Mac')
 const MenuFile = () => {
   const intl = useIntl()
   const dispatch = useAppDispatch()
-  const store = useStore<RootState>()
+  const store = useAppStore()
   const vm = useVm()
   const isRtl = useAppSelector((state) => state.locales.isRtl)
+  // The ThingEdu shell's bar shows the word alone, at every width
+  const isShell = isThingEduShell()
   const { loadFromComputer } = useFileUploader()
   const { menuRef, isExpanded, handleKeyDown, handleKeyDownOpenMenu, handleOnOpen, handleOnClose } =
     useMenuNavigation<HTMLButtonElement>()
 
-  // Saves to the project's file, asking where the first time, or always with `saveAs`
-  const save = useCallback(
-    (saveAs: boolean) =>
-      saveProject({
-        saveProjectSb3: () => vm.project.saveSb3(),
-        projectTitle: store.getState().scratchGui.projectTitle,
-        dispatch,
-        saveAs,
-      }),
-    [vm, store, dispatch],
-  )
+  // Read at the start and each time the menu opens: the network and the account change meanwhile
+  const [cloud, setCloud] = useState<CloudState | null>(null)
+  const open = isExpanded()
+  useEffect(() => {
+    if (!isShell) return
+    let current = true
+    void readCloudState().then((state) => {
+      if (current) setCloud(state)
+    })
+    return () => {
+      current = false
+    }
+  }, [isShell, open])
+  const listed = cloud !== null && (cloud.canSave || PASSING.includes(cloud.reason ?? ''))
+
+  // Saves to the project's place, asking where the first time, or always with `saveAs`
+  const save = useCallback((saveAs: boolean) => projectSaver(vm, store).save(saveAs), [vm, store])
+
+  // The shell's "Save changes?" box saves through this
+  useEffect(() => {
+    if (!isShell) return
+    window.__thingblockHost = { save: () => projectSaver(vm, store).saveForShell() }
+    return () => {
+      delete window.__thingblockHost
+    }
+  }, [vm, store, isShell])
 
   useEffect(() => {
     const handleKeyPress = (event: KeyboardEvent) => {
@@ -92,11 +115,11 @@ const MenuFile = () => {
       ref={menuRef}
       onKeyDown={handleKeyDown}
     >
-      <img alt="" src={fileIcon} />
-      <span className={menuBarStyles.collapsibleLabel}>
+      {!isShell && <img alt="" src={fileIcon} />}
+      <span className={isShell ? undefined : menuBarStyles.collapsibleLabel}>
         <FormattedMessage defaultMessage="File" description="Text for file dropdown menu" id="gui.menuBar.file" />
       </span>
-      <img alt="" src={dropdownCaret} />
+      {isShell ? <BarIcon name="down" size={18} /> : <img alt="" src={dropdownCaret} />}
       <div className={menuBarStyles.menuBarMenu}>
         <Menu open={isExpanded()} place={isRtl ? 'left' : 'right'} onRequestClose={handleOnClose}>
           <MenuSection>
@@ -109,8 +132,38 @@ const MenuFile = () => {
             </MenuItem>
           </MenuSection>
           <MenuSection>
+            {listed ? (
+              <MenuItem
+                className={cloud.canSave ? undefined : menuBarStyles.disabled}
+                isDisabled={!cloud.canSave}
+                onClick={() => {
+                  if (cloud.canSave) showHomeWindow('projects')
+                }}
+                isDataMenuItem
+                onParentKeyDown={handleKeyDownOpenMenu}
+              >
+                <FormattedMessage
+                  defaultMessage="Open my projects…"
+                  description="Menu item of the ThingEdu shell that goes to the list of cloud projects"
+                  id="gui.menuBar.openMine"
+                />
+                {cloud.canSave ? null : (
+                  <span className={menuBarStyles.menuReason}>
+                    {intl.formatMessage(cloudReasonMessage(cloud.reason))}
+                  </span>
+                )}
+              </MenuItem>
+            ) : null}
             <MenuItem onClick={() => void loadFromComputer()} isDataMenuItem onParentKeyDown={handleKeyDownOpenMenu}>
-              {intl.formatMessage(sharedMessages.loadFromComputerTitle)}
+              {isShell ? (
+                <FormattedMessage
+                  defaultMessage="Open a file…"
+                  description="Menu item of the ThingEdu shell that opens a project file on this computer"
+                  id="gui.menuBar.open"
+                />
+              ) : (
+                intl.formatMessage(sharedMessages.loadFromComputerTitle)
+              )}
             </MenuItem>
             <MenuItem onClick={() => void save(false)} isDataMenuItem onParentKeyDown={handleKeyDownOpenMenu}>
               <FormattedMessage

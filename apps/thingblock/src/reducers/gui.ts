@@ -11,6 +11,7 @@ import platformReducer, { platformInitialState } from './platform'
 import projectChangedReducer, { projectChangedInitialState } from './project-changed'
 import projectStateReducer, { projectStateInitialState } from './project-state'
 import projectTitleReducer, { projectTitleInitialState } from './project-title'
+import saveStateReducer, { saveStateInitialState } from './save-state'
 import settingsReducer, { settingsInitialState } from './settings'
 import toolboxReducer, { toolboxInitialState } from './toolbox'
 import vmReducer, { vmInitialState } from './vm'
@@ -34,6 +35,7 @@ export const buildInitialState = () => ({
   projectChanged: projectChangedInitialState,
   projectState: projectStateInitialState,
   projectTitle: projectTitleInitialState,
+  saveState: saveStateInitialState,
   settings: settingsInitialState,
   toolbox: toolboxInitialState,
   vm: vmInitialState(),
@@ -54,6 +56,7 @@ const guiReducer = combineReducers({
   projectChanged: projectChangedReducer,
   projectState: projectStateReducer,
   projectTitle: projectTitleReducer,
+  saveState: saveStateReducer,
   settings: settingsReducer,
   toolbox: toolboxReducer,
   vm: vmReducer,

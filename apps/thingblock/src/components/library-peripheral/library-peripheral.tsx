@@ -52,7 +52,12 @@ const LibraryPeripheral = () => {
           description={item.description}
           iconURL={item.iconURL}
           locked={item.locked}
-          name={item.name}
+          // Packs carry one name; a translation of it lives with the editor's messages
+          name={
+            intl.messages[`peripheral.${item.id}.name`]
+              ? intl.formatMessage({ id: `peripheral.${item.id}.name`, defaultMessage: item.name })
+              : item.name
+          }
           onToggle={() => {
             if (item.active) vm.devices.removePeripheral(item.id)
             else void vm.devices.addPeripheral(item.id)

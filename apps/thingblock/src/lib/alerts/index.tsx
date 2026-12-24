@@ -49,6 +49,21 @@ const alerts: AlertDefinition[] = [
     maxDisplaySecs: 6,
   },
   {
+    alertId: 'openProjectError',
+    clearList: ['openProjectError'],
+    closeButton: true,
+    content: (
+      <FormattedMessage
+        defaultMessage="Couldn’t open the project."
+        description="Message shown when a cloud project failed to load"
+        id="gui.alerts.openProjectError"
+      />
+    ),
+    iconURL: failImage,
+    level: AlertLevels.WARN,
+    maxDisplaySecs: 10,
+  },
+  {
     alertId: 'saveToFileError',
     clearList: ['savedToFile', 'saveToFileError'],
     closeButton: true,

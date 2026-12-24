@@ -22,6 +22,7 @@ import AuthorInfo from './author-info.jsx';
 import LoginDropdown from './login-dropdown.jsx';
 import MenuBarHOC from '../../containers/menu-bar-hoc.jsx';
 import ConnectThingbotButton from './connect-thingbot-button.jsx';
+import ThingIdButton from './thing-id-button.jsx';
 import SettingsMenu from './settings-menu.jsx';
 import FileMenu from './file-menu.jsx';
 import EditMenu from './edit-menu.jsx';
@@ -429,6 +430,10 @@ class MenuBar extends React.Component {
                             onClick={this.props.onThingbotConnect}
                         />
                     )}
+                    <ThingIdButton
+                        className={classNames(styles.menuBarItem, styles.hoverable)}
+                        vm={this.props.vm}
+                    />
                     {this.props.canSave && (
                         <SaveStatus className={classNames(styles.hoverable, styles.menuBarItem)} />
                     )}

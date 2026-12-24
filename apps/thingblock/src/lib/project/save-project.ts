@@ -2,7 +2,7 @@ import type { Dispatch } from 'redux'
 import { type AlertsAction, showAlertWithTimeout } from '../../reducers/alerts'
 import { type ProjectTitleAction, projectTitleInitialState, setProjectTitle } from '../../reducers/project-title'
 import log from '../log'
-import { type SavedProjectFile, saveProjectFile, showFileInWindowTitle } from './project-file'
+import { getProjectGeneration, type SavedProjectFile, saveProjectFile, showFileInWindowTitle } from './project-file'
 import { getProjectTitleFromFilename } from './sb-file-uploader-utils'
 
 /**
@@ -23,26 +23,32 @@ export const getProjectFilename = (curTitle: string | null, defaultTitle = proje
  * @param options.projectTitle The current project title.
  * @param options.dispatch Redux dispatch.
  * @param options.saveAs Always ask where to save.
- * @returns Where the project was saved, or null when cancelled or failed.
+ * @returns Where the project was saved, or whether it was cancelled or failed.
  */
 const saveProject = async (options: {
   saveProjectSb3: () => Promise<Blob>
   projectTitle: string | null
   dispatch: Dispatch<AlertsAction | ProjectTitleAction>
   saveAs?: boolean
-}): Promise<SavedProjectFile | null> => {
+}): Promise<SavedProjectFile | 'cancelled' | 'failed'> => {
   const { saveProjectSb3, projectTitle, dispatch, saveAs = false } = options
+  const generation = getProjectGeneration()
   try {
     const content = await saveProjectSb3()
+    // Another project took the editor while this one was being read
+    if (getProjectGeneration() !== generation) return 'cancelled'
     const saved = await saveProjectFile(content, {
       suggestedName: getProjectFilename(projectTitle),
       saveAs,
     })
-    if (!saved) return null // the user cancelled the dialog
+    if (!saved) return 'cancelled' // the user cancelled the dialog
     if (!saved.downloaded) {
-      const title = getProjectTitleFromFilename(saved.name)
-      if (title) dispatch(setProjectTitle(title))
-      showFileInWindowTitle(saved.name)
+      // The name is for the project that was written, not one loaded since
+      if (getProjectGeneration() === generation) {
+        const title = getProjectTitleFromFilename(saved.name)
+        if (title) dispatch(setProjectTitle(title))
+        showFileInWindowTitle(saved.name)
+      }
       showAlertWithTimeout(dispatch, 'savedToFile', { path: saved.path ?? saved.name })
     }
     return saved
@@ -51,7 +57,7 @@ const saveProject = async (options: {
     showAlertWithTimeout(dispatch, 'saveToFileError', {
       message: error instanceof Error ? error.message : String(error),
     })
-    return null
+    return 'failed'
   }
 }
 

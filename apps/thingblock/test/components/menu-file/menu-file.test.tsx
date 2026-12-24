@@ -8,7 +8,7 @@ import { setProjectChanged } from '../../../src/reducers/project-changed'
 import { LoadingState } from '../../../src/reducers/project-state'
 import { renderInEditor } from '../render-in-editor'
 
-vi.mock('../../../src/lib/project/save-project', () => ({ default: vi.fn(() => Promise.resolve(null)) }))
+vi.mock('../../../src/lib/project/save-project', () => ({ default: vi.fn(() => Promise.resolve('cancelled')) }))
 
 afterEach(() => {
   vi.restoreAllMocks()
