@@ -145,6 +145,8 @@ class ThingIotExtension implements Extension {
         this._onProjectStart = this._onProjectStart.bind(this);
         this._onStop = this._onStop.bind(this);
         this._menusChanged = this._menusChanged.bind(this);
+        this._isListening = this._isListening.bind(this);
+        runtime?.runHolds?.add(this._isListening);
         this._listeners().forEach(([name, listener]) => runtime?.events?.on?.(name, listener));
         if (runtime?.iotProvider || this._session()) this._connect();
     }
@@ -216,6 +218,14 @@ class ThingIotExtension implements Extension {
         for (const thread of this.runtime?.threads ?? []) this._revoked.add(thread);
     }
 
+    // After the green flag a "when …" script waits for its device until stop: the project is still running.
+    _isListening (): boolean {
+        if (!this._armed) return false;
+        return (this.runtime?.targets ?? []).some((target: any) =>
+            Object.values<any>(target?.blocks?._blocks ?? {}).some(block =>
+                block.opcode === `${EXTENSION_ID}_whenTurned` && block.topLevel && block.next));
+    }
+
     // A click on a block is the user's own go-ahead.
     _allowed (util?: BlockUtility): boolean {
         if (this._armed) return true;
@@ -227,6 +237,7 @@ class ThingIotExtension implements Extension {
 
     dispose () {
         this._disposed = true;
+        this.runtime?.runHolds?.delete(this._isListening);
         this._listeners().forEach(([name, listener]) => this.runtime?.events?.off?.(name, listener));
         this._reset();
     }
