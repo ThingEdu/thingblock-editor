@@ -105,3 +105,36 @@ test('signing out ends the listening', async t => {
     await run();
     t.equal(running(), false);
 });
+
+// The editor keeps the flag's latch open after its scripts end, so a "when …" block built afterwards must not
+// show as running, nor answer, until the flag is clicked again.
+test('a "when …" block built after the flag\'s scripts ended waits for the next flag', async t => {
+    const {vm, run, lamp, press, poll, running} = await setUp(t);
+    const {blocks} = vm.runtime.targets[0];
+    const then = blocks.getBlock('then');
+    // The child is not yet under the hat
+    blocks.getBlock('hat').next = null;
+    vm.runtime.greenFlag();
+    await run();
+    await run();
+    t.equal(running(), false, 'the green flag script ran and ended');
+
+    blocks.getBlock('hat').next = then.id;
+    await run();
+    t.equal(running(), false, 'the button still reads Run');
+
+    vm.runtime.toggleScript('clicked', {stackClick: true});
+    await run();
+    await poll();
+    await run();
+    await press();
+    await poll();
+    await run();
+    t.equal(await lamp(), false, 'the block did not command the lamp');
+    t.equal(running(), false);
+
+    vm.runtime.greenFlag();
+    await run();
+    await run();
+    t.equal(running(), true, 'the next flag makes it listen');
+});

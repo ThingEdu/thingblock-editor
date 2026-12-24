@@ -16,6 +16,16 @@ interface BlockRecord {
   fields?: Partial<Record<string, { value?: unknown }>>
 }
 
+const blocksOf = (target: VM['runtime']['targets'][number]) =>
+  Object.values((target.blocks as unknown as { _blocks: Record<string, BlockRecord> })._blocks)
+
+/**
+ * @param vm - The editor's VM.
+ * @returns Whether the project has a device block.
+ */
+export const usesDeviceBlocks = (vm: VM): boolean =>
+  vm.runtime.targets.some((target) => blocksOf(target).some((block) => block.opcode.startsWith('thingIot_')))
+
 /**
  * @param vm - The editor's VM.
  * @param snapshot - The account's devices.
@@ -25,8 +35,7 @@ interface BlockRecord {
 export const findForeignDevice = (vm: VM, snapshot: ShellSnapshot): DeviceUse | null => {
   if (snapshot.status !== 'ok') return null
   for (const target of vm.runtime.targets) {
-    const blocks = (target.blocks as unknown as { _blocks: Record<string, BlockRecord> })._blocks
-    for (const block of Object.values(blocks)) {
+    for (const block of blocksOf(target)) {
       if (!block.opcode.startsWith('thingIot_')) continue
       for (const field of ['DEVICE', 'LIGHT'] as const) {
         const value = block.fields?.[field]?.value

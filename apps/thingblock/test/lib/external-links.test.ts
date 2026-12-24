@@ -21,22 +21,10 @@ const click = (element: HTMLElement) => {
   return event
 }
 
-// The shell's opener script takes new-window links that are not already handled, and the editor window may not call it
-test('in the ThingEdu shell a new-window web link is opened as a new window, which the shell sends to the browser', () => {
-  window.__THINGEDU_SHELL__ = true
-  const open = vi.spyOn(window, 'open').mockReturnValue(null)
-  stop = openNewWindowLinksThroughShell()
-
-  const event = click(link('https://thingedges.com/collections/thing-edu'))
-
-  expect(event.defaultPrevented).toBe(true)
-  expect(open).toHaveBeenCalledWith('https://thingedges.com/collections/thing-edu', '_blank')
-})
-
 test('other links, and links outside the shell, are left alone', () => {
-  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  const shellHandler = vi.fn()
+  document.body.addEventListener('click', shellHandler)
   stop = openNewWindowLinksThroughShell()
-  document.addEventListener('click', (e) => e.preventDefault(), { once: true })
   click(link('https://example.org/'))
   stop()
 
@@ -44,6 +32,23 @@ test('other links, and links outside the shell, are left alone', () => {
   stop = openNewWindowLinksThroughShell()
   document.body.innerHTML = '<a href="#top">top</a>'
   click(document.querySelector('a') as HTMLElement)
+  document.body.removeEventListener('click', shellHandler)
 
-  expect(open).not.toHaveBeenCalled()
+  expect(shellHandler).toHaveBeenCalledTimes(2)
+})
+
+// The shell's own script (its shell plugin) listens on the body: it cancels the click and asks for a command the
+// editor window may not use, so the link must never reach it
+test('a new-window web link never reaches the shell’s handler on the body, and the webview opens it', () => {
+  window.__THINGEDU_SHELL__ = true
+  const shellHandler = vi.fn((e: Event) => e.preventDefault())
+  document.body.addEventListener('click', shellHandler)
+  stop = openNewWindowLinksThroughShell()
+
+  const event = click(link('https://thingedges.com/collections/thing-edu'))
+  document.body.removeEventListener('click', shellHandler)
+
+  expect(shellHandler).not.toHaveBeenCalled()
+  // Not cancelled: the webview asks for the new window, which the shell sends to the system browser
+  expect(event.defaultPrevented).toBe(false)
 })

@@ -6,7 +6,10 @@ import LibraryExtension from '../../../src/components/library-extension/library-
 import { registerBlocksActions } from '../../../src/lib/devices/editor-actions'
 import { applyPaletteNotice, getPaletteNotice } from '../../../src/lib/devices/palette-notice'
 import { INTENT_EVENT } from '../../../src/lib/devices/shell-bridge'
+import { loadPreference, savePreference } from '../../../src/lib/preferences/user-preferences'
+import { setDevice } from '../../../src/reducers/board'
 import { openExtensionLibrary } from '../../../src/reducers/modals'
+import { setProjectChanged } from '../../../src/reducers/project-changed'
 import { onFetchedProjectData, onLoadedProject, requestNewProject } from '../../../src/reducers/project-state'
 import { FakeShell, snapshotOf } from '../../contract/shell-devices/fake-shell'
 import { renderInEditor, vmOf } from '../render-in-editor'
@@ -22,6 +25,7 @@ beforeEach(() => {
 afterEach(() => {
   delete window.__THINGEDU_SHELL__
   delete window.__TAURI_INTERNALS__
+  localStorage.clear()
 })
 
 const category = { id: 'thingIot', xml: '<category name="Devices" colour="#000"><block type="x"></block></category>' }
@@ -89,6 +93,107 @@ describe('the lines about devices', () => {
     expect(vm.extensionManager.isExtensionLoaded('thingIot')).toBe(true)
     expect(changed).not.toHaveBeenCalled()
     unregister()
+  })
+})
+
+const showingStore = () => {
+  const store = createEditorStore()
+  store.dispatch(requestNewProject())
+  finishNewProject(store)
+  return store
+}
+
+const finishNewProject = (store: ReturnType<typeof createEditorStore>) => {
+  store.dispatch(onFetchedProjectData({}))
+  const { loadingState } = store.getState().scratchGui.projectState
+  store.dispatch(onLoadedProject(loadingState as 'LOADING_VM_NEW_DEFAULT', true))
+}
+
+const boardOf = (store: ReturnType<typeof createEditorStore>) => store.getState().scratchGui.board.selectedDeviceId
+
+// "Program" runs the blocks on the computer, which a project on a board cannot do
+describe('“Program” while a board is selected', () => {
+  const setUp = ({ changed, replace }: { changed: boolean; replace?: boolean }) => {
+    const asked = vi.fn()
+    window.__TAURI_INTERNALS__ = {
+      invoke: (cmd, args) => {
+        if (cmd !== 'confirm_dialog') return shell.invoke(cmd, args)
+        asked()
+        return Promise.resolve(replace)
+      },
+    }
+    const store = showingStore()
+    store.dispatch(setDevice('thingbot'))
+    savePreference('device', 'thingbot')
+    if (changed) store.dispatch(setProjectChanged())
+    const showCategory = vi.fn()
+    const unregister = registerBlocksActions({ showCategory, chooseDevice: vi.fn() })
+    renderInEditor(<DeviceNotices />, store)
+    shell.intent = { kind: 'device', id: 'sw3', element: 2 }
+    act(() => void window.dispatchEvent(new Event(INTENT_EVENT)))
+    return { store, showCategory, unregister, asked, vm: vmOf(store) }
+  }
+
+  const expectRunnableProject = async ({ store, showCategory, vm }: ReturnType<typeof setUp>) => {
+    await waitFor(() => expect(boardOf(store)).toBeNull())
+    expect(store.getState().scratchGui.projectState.loadingState).toBe('FETCHING_NEW_DEFAULT')
+    // The new project opens without the board
+    expect(loadPreference('device')).toBeNull()
+    act(() => finishNewProject(store))
+    await waitFor(() => expect(showCategory).toHaveBeenCalledWith('thingIot'))
+    expect(vm.runtime.iotDefaultDevice).toEqual({ id: 'sw3', element: 2 })
+  }
+
+  test('opens a new project without the board', async () => {
+    const page = setUp({ changed: false })
+    await expectRunnableProject(page)
+    expect(page.asked).not.toHaveBeenCalled()
+    page.unregister()
+  })
+
+  test('asks first when the project has unsaved changes', async () => {
+    const page = setUp({ changed: true, replace: true })
+    await expectRunnableProject(page)
+    expect(page.asked).toHaveBeenCalledTimes(1)
+    page.unregister()
+  })
+
+  test('keeps the project and its board when the user says no', async () => {
+    const page = setUp({ changed: true, replace: false })
+    await waitFor(() => expect(page.showCategory).toHaveBeenCalledWith('thingIot'))
+    expect(boardOf(page.store)).toBe('thingbot')
+    expect(page.store.getState().scratchGui.projectState.loadingState).toBe('SHOWING')
+    page.unregister()
+  })
+})
+
+describe('the Devices blocks while a board is selected', () => {
+  const line = 'Device blocks run on the computer,'
+
+  test('give way to a line and a button that leaves the board', async () => {
+    const store = showingStore()
+    store.dispatch(setDevice('thingbot'))
+    renderInEditor(<DeviceNotices />, store)
+    await waitFor(() => expect(getPaletteNotice()?.lines[0]).toBe(line))
+    const { xml } = applyPaletteNotice(category)
+    expect(xml).not.toContain('<block')
+    expect(xml).toContain('<button text="Run without a board" callbackKey="THINGEDU_NO_BOARD"/>')
+    act(() => void store.dispatch(setDevice(null)))
+    await waitFor(() => expect(getPaletteNotice()).toBeNull())
+  })
+
+  test('are called out when the project already has some', async () => {
+    const store = showingStore()
+    const vm = vmOf(store)
+    vi.spyOn(vm.runtime, 'targets', 'get').mockReturnValue([
+      { id: 't', blocks: { _blocks: { b: { id: 'b', opcode: 'thingIot_turn', fields: {} } } } },
+    ] as never)
+    store.dispatch(setDevice('thingbot'))
+    renderInEditor(<DeviceNotices />, store)
+    const button = await screen.findByRole('button', { name: 'Run without a board' })
+    expect(screen.getByText('Device blocks run on the computer, they are not uploaded to the board.')).toBeTruthy()
+    fireEvent.click(button)
+    expect(boardOf(store)).toBeNull()
   })
 })
 
