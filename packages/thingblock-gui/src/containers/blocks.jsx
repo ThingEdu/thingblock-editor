@@ -37,6 +37,7 @@ import {updateMetrics} from '../reducers/workspace-metrics';
 import {isTimeTravel2020} from '../reducers/time-travel';
 import {setGeneratedCode} from '../reducers/code';
 import {registerCodeFlush} from '../lib/code-flush';
+import findUploadProblem from '../lib/upload-problem';
 import {savePreference} from '../lib/user-preferences';
 
 
@@ -79,7 +80,8 @@ class Blocks extends React.Component {
             'onWorkspaceMetricsChange',
             'setBlocks',
             'setLocale',
-            'updateGeneratedCode'
+            'updateGeneratedCode',
+            'clearGeneratedCode'
         ]);
         this.ScratchBlocks.dialog.setPrompt(this.handlePromptStart);
         this.ScratchBlocks.ScratchVariables.setPromptHandler(
@@ -223,6 +225,7 @@ class Blocks extends React.Component {
         if (prevProps.selectedDeviceId !== this.props.selectedDeviceId) {
             // Remembered per machine, so the next new project opens on the same board.
             savePreference('device', this.props.selectedDeviceId);
+            this.clearGeneratedCode();
             this.activateSelectedDevice();
         }
 
@@ -422,6 +425,11 @@ class Blocks extends React.Component {
             }, 0);
         }
     }
+    // Drops the code of another project, board or mode, so it is neither shown nor uploaded.
+    clearGeneratedCode () {
+        this.lastGeneratedCode = null;
+        this.props.onSetGeneratedCode('');
+    }
     updateGeneratedCode () {
         // Code generation only applies in board mode; host mode has no code view.
         if (!this.props.selectedDeviceId) {
@@ -430,15 +438,22 @@ class Blocks extends React.Component {
             return;
         }
         // A block left mid-edit (e.g. an unsupported host block) makes the
-        // generator throw; keep the last good output rather than blanking the view.
+        // generator throw; the view keeps the last good output, and `problem` stops it being uploaded.
         let generatedCode = this.lastGeneratedCode ? this.lastGeneratedCode.generatedCode : '';
+        let failed = false;
         try {
             generatedCode = this.ScratchBlocks.arduinoGenerator.workspaceToCode(this.workspace);
             this.props.onSetGeneratedCode(generatedCode);
         } catch (e) {
             log.warn('Arduino code generation failed', e);
+            failed = true;
         }
-        this.lastGeneratedCode = {generatedCode};
+        const problem = findUploadProblem(this.workspace);
+        // Device blocks are the reason to give even when they are also what made generation fail.
+        this.lastGeneratedCode = {
+            generatedCode,
+            problem: failed && problem !== 'deviceBlocks' ? 'failed' : problem
+        };
     }
     onScriptGlowOn (data) {
         this.ScratchBlocks.glowStack(data.id, true);
@@ -546,6 +561,7 @@ class Blocks extends React.Component {
         // The load ran with events off, so the change listener never saw it: regenerate now, or the code
         // view and Upload keep the previous project's code until the next edit.
         this.updateGeneratedCodeDebounced.cancel();
+        this.clearGeneratedCode();
         this.updateGeneratedCode();
 
         if (editingTarget && this.props.workspaceMetrics.targets[editingTarget.id]) {

@@ -7,7 +7,7 @@ let flush = null;
 
 /**
  * Register the workspace's synchronous regeneration.
- * @param {function(): {generatedCode: string}} fn Regenerates the code now and returns it.
+ * @param {function(): {generatedCode: string, problem: ?string}} fn Regenerates the code now and returns it.
  * @returns {function(): void} Unregisters fn, if it is still the registered one.
  */
 const registerCodeFlush = fn => {
@@ -19,7 +19,7 @@ const registerCodeFlush = fn => {
 
 /**
  * Regenerate the workspace code now.
- * @returns {?{generatedCode: string}} The fresh code, or null when no workspace is mounted.
+ * @returns {?{generatedCode: string, problem: ?string}} The fresh code, or null when no workspace is mounted.
  */
 const flushGeneratedCode = () => (flush ? flush() : null);
 
