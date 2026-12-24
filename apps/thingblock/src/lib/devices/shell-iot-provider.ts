@@ -51,16 +51,37 @@ export interface SnapshotSource {
   recent(): Promise<ShellSnapshot>
 }
 
+/** Names the `n`th button of a switch, counted from 1. */
+export type ButtonLabel = (n: number) => string
+
+// The device service's stand-in for a button nobody named: its internal channel number
+const NUMBERED = /^(?:kênh|channel)\s*(\d+)$/i
+
+type Device = ShellSnapshot['devices'][number]
+
+const withButtonLabels = (device: Device, buttonLabel: ButtonLabel): Device => ({
+  ...device,
+  channels: [...device.channels]
+    .sort((a, b) => a.element - b.element)
+    .map(({ element, label }, index) => {
+      const own = label.trim()
+      const named = own !== '' && Number(NUMBERED.exec(own)?.[1] ?? NaN) !== element
+      return { element, label: named ? label : buttonLabel(index + 1) }
+    }),
+})
+
 /**
  * @param snapshot - The snapshot the provider is for.
  * @param bridge - The shell's commands.
  * @param source - Where later snapshots come from.
+ * @param buttonLabel - Names the buttons that have no name of their own.
  * @returns The provider for `vm.setIotProvider`.
  */
 export const createShellIotProvider = (
   snapshot: ShellSnapshot,
   bridge: ShellDeviceBridge,
   source: SnapshotSource,
+  buttonLabel: ButtonLabel = (n) => `Button ${n}`,
 ): IotProvider => {
   const { epoch } = snapshot
 
@@ -84,7 +105,10 @@ export const createShellIotProvider = (
     context,
     selectContext: context,
     // A kind or capability the VM has no name for is carried along and ignored
-    devices: async () => usable(await source.recent()).devices as Awaited<ReturnType<IotProvider['devices']>>,
+    devices: async () =>
+      usable(await source.recent()).devices.map((device) => withButtonLabels(device, buttonLabel)) as Awaited<
+        ReturnType<IotProvider['devices']>
+      >,
     states: async () => usable(await source.read()).states,
     control: async (deviceId, command: Command, options) => {
       // Not one of the shell's commands

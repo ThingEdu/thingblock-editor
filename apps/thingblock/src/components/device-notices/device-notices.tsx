@@ -15,19 +15,19 @@ const messages = defineMessages({
   },
   foreign: {
     id: 'gui.devices.foreign',
-    defaultMessage: 'This project uses another account’s devices.',
+    defaultMessage: 'Devices in this project are no longer in the account.',
     description: 'Line shown when blocks name devices the signed-in account does not have',
   },
   choose: {
     id: 'gui.devices.choose',
     defaultMessage: 'Choose devices',
-    description: 'Button that goes to the first block naming a device of another account',
+    description: 'Button that goes to the first block naming a device the account does not have',
   },
 })
 
 /**
  * The lines at the bottom of the workspace about real devices, in the ThingEdu shell: one for each device that did not
- * answer, and one when the project names another account's devices. It also runs the connection to the shell's devices.
+ * answer, and one when the project names devices the account does not have. It also runs the connection to the shell's devices.
  * @param props - React props.
  * @param props.className - An extra class, to place the lines.
  * @returns The lines, or nothing.

@@ -11,6 +11,11 @@ import { LoadingState } from '../reducers/project-state'
 import { useVm } from './use-vm'
 
 const messages = defineMessages({
+  button: {
+    id: 'gui.devices.button',
+    defaultMessage: 'Button {number}',
+    description: 'A button of a switch that has no name, numbered from 1',
+  },
   locked: {
     id: 'gui.devices.locked',
     defaultMessage: 'Controlling real devices\nneeds a mentor\nor adult account.',
@@ -68,6 +73,9 @@ export const useShellDevices = () => {
   const [silent, setSilent] = useState<SilentDevice[]>([])
   const [foreign, setForeign] = useState<DeviceUse | null>(null)
   const snapshotRef = useRef<ShellSnapshot | null>(null)
+  // Read through a ref, so that a new language does not restart the connection
+  const intlRef = useRef(intl)
+  intlRef.current = intl
 
   const lookForForeign = useCallback(() => {
     const snapshot = snapshotRef.current
@@ -82,6 +90,7 @@ export const useShellDevices = () => {
     const devices = startShellDevices({
       vm,
       bridge,
+      buttonLabel: (number) => intlRef.current.formatMessage(messages.button, { number }),
       onSnapshot: (snapshot) => {
         if (epoch !== null && epoch !== snapshot.epoch) setSilent([])
         epoch = snapshot.epoch

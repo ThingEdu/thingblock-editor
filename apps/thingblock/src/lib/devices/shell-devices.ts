@@ -5,7 +5,7 @@
 import type VM from '@thingblock/thingblock-vm'
 import log from '../log'
 import { type ShellDeviceBridge, type ShellSnapshot, snapshotProblems } from './shell-bridge'
-import { createShellIotProvider } from './shell-iot-provider'
+import { type ButtonLabel, createShellIotProvider } from './shell-iot-provider'
 
 /** A snapshot is read at least this often, so that sign-outs and new accounts show without a running program. */
 export const WATCH_MS = 2000
@@ -35,16 +35,19 @@ const withTimeout = <T>(work: Promise<T>): Promise<T> => {
  * @param options.vm - The editor's VM.
  * @param options.bridge - The shell's commands.
  * @param options.onSnapshot - Told of every snapshot read, and of a read that failed as `unavailable`.
+ * @param options.buttonLabel - Names the buttons of a switch that have no name of their own.
  * @returns The running watch; `dispose` stops it and removes the provider.
  */
 export const startShellDevices = ({
   vm,
   bridge,
   onSnapshot,
+  buttonLabel,
 }: {
   vm: VM
   bridge: ShellDeviceBridge
   onSnapshot: (snapshot: ShellSnapshot) => void
+  buttonLabel?: ButtonLabel
 }) => {
   let disposed = false
   let key = ''
@@ -77,7 +80,8 @@ export const startShellDevices = ({
   }
 
   // A rejected read reaches the blocks as a service that cannot be reached
-  const provide = (snapshot: ShellSnapshot) => vm.setIotProvider(createShellIotProvider(snapshot, bridge, source))
+  const provide = (snapshot: ShellSnapshot) =>
+    vm.setIotProvider(createShellIotProvider(snapshot, bridge, source, buttonLabel))
 
   const apply = (snapshot: ShellSnapshot) => {
     if (disposed) return

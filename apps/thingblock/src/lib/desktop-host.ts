@@ -13,3 +13,23 @@ export const isThingEduShell = () => !!window.__THINGEDU_SHELL__
 export const markThingEduShell = () => {
   if (isThingEduShell()) document.documentElement.dataset.thingeduBack = 'editor'
 }
+
+const WEB_LINK = /^https?:/
+
+/**
+ * In the ThingEdu shell, opens new-window web links with `window.open`, which the shell sends to the system browser.
+ * Otherwise the shell's opener script takes the click and calls a command the editor window may not use.
+ * @returns Removes the handling.
+ */
+export const openNewWindowLinksThroughShell = () => {
+  // On the document, so that it runs before the shell's handler on the window, which skips handled clicks
+  const handle = (event: MouseEvent) => {
+    if (!isThingEduShell() || event.defaultPrevented || event.button !== 0) return
+    const link = event.target instanceof Element ? event.target.closest('a') : null
+    if (link?.target !== '_blank' || !WEB_LINK.test(link.href)) return
+    event.preventDefault()
+    window.open(link.href, '_blank')
+  }
+  document.addEventListener('click', handle)
+  return () => document.removeEventListener('click', handle)
+}
