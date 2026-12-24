@@ -1,19 +1,22 @@
 /**
  * What the "Devices" category says instead of its blocks while they cannot be used (locked, loading, no device, no
- * connection). Only the palette changes: the blocks of a project stay and open as usual.
+ * connection, or a board is selected: the blocks are not uploaded). Only the palette changes: the blocks of a project stay and open as usual.
  */
 import type { ShellSnapshot } from './shell-bridge'
 
 export const DEVICES_CATEGORY_ID = 'thingIot'
 export const OPEN_DEVICES_CALLBACK = 'THINGEDU_OPEN_DEVICES'
+export const NO_BOARD_CALLBACK = 'THINGEDU_NO_BOARD'
 
-export type NoticeKind = 'locked' | 'loading' | 'empty' | 'disconnected'
+export type NoticeKind = 'locked' | 'loading' | 'empty' | 'disconnected' | 'board'
 
 export interface PaletteNotice {
   /** One flyout label each: labels do not wrap. */
   lines: string[]
-  /** The button that opens the shell's Devices screen; none when there is nothing to do there. */
+  /** The notice's button; none when there is nothing to do. */
   action: string | null
+  /** What the button does; opens the shell's Devices screen when left out. */
+  callbackKey?: string
 }
 
 export const noticeKindOf = (snapshot: ShellSnapshot): NoticeKind | null => {
@@ -56,7 +59,7 @@ export const applyPaletteNotice = <T extends { id: string; xml: string }>(catego
   const openTag = category.xml.slice(0, category.xml.indexOf('>') + 1)
   const labels = notice.lines.map((line) => `<label text="${escapeXml(line)}"/>`)
   const button = notice.action
-    ? `<button text="${escapeXml(notice.action)}" callbackKey="${OPEN_DEVICES_CALLBACK}"/>`
+    ? `<button text="${escapeXml(notice.action)}" callbackKey="${notice.callbackKey ?? OPEN_DEVICES_CALLBACK}"/>`
     : ''
   return { ...category, xml: `${openTag}${labels.join('')}${button}</category>` }
 }

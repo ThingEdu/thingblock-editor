@@ -3,6 +3,16 @@ import { useShellDevices } from '../../hooks/use-shell-devices'
 import styles from './device-notices.module.css'
 
 const messages = defineMessages({
+  board: {
+    id: 'gui.devices.boardProject',
+    defaultMessage: 'Device blocks run on the computer, they are not uploaded to the board.',
+    description: 'Line shown when a project with device blocks is on a board',
+  },
+  noBoard: {
+    id: 'gui.devices.noBoard',
+    defaultMessage: 'Run without a board',
+    description: 'Button that leaves the selected board, so that the device blocks can run',
+  },
   noAnswer: {
     id: 'gui.devices.noAnswer',
     defaultMessage: '{name} did not answer.',
@@ -34,13 +44,23 @@ const messages = defineMessages({
  */
 const DeviceNotices = ({ className }: { className?: string }) => {
   const intl = useIntl()
-  const { silent, foreign, retry, chooseForeign } = useShellDevices()
+  const { silent, foreign, unrunnable, retry, chooseForeign, leaveBoard } = useShellDevices()
 
-  if (silent.length === 0 && !foreign) return null
+  if (silent.length === 0 && !foreign && !unrunnable) return null
 
   return (
     <div className={className}>
       <div aria-live="polite" className={styles.notices} role="status">
+        {unrunnable ? (
+          <div className={styles.notice}>
+            <span>
+              <FormattedMessage {...messages.board} />
+            </span>
+            <button className={styles.action} type="button" onClick={leaveBoard}>
+              <FormattedMessage {...messages.noBoard} />
+            </button>
+          </div>
+        ) : null}
         {silent.map(({ deviceId, name }) => (
           <div key={deviceId} className={styles.notice}>
             <span>{intl.formatMessage(messages.noAnswer, { name })}</span>

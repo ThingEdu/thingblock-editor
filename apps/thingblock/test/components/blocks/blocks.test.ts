@@ -22,6 +22,7 @@ beforeEach(() => {
     selectedDeviceId: 'arduino_uno',
     colorMode: 'default',
     workspaceMetrics: { targets: {} },
+    toolboxXML: '',
     updateToolboxState: vi.fn(),
     onSetGeneratedCode,
   } as Partial<ComponentProps<typeof Blocks>> as ComponentProps<typeof Blocks>
@@ -62,4 +63,12 @@ test('regenerates the code for the loaded blocks', () => {
 
   expect(onSetGeneratedCode).toHaveBeenCalledTimes(1)
   expect(onSetGeneratedCode).toHaveBeenCalledWith('void loop() {}')
+})
+
+// Without this the palette and the remembered board only follow when something else changes at the same time
+test('updates when only the board changes', () => {
+  const same = { ...blocks.props, toolboxXML: '' }
+  expect(blocks.shouldComponentUpdate(same, blocks.state)).toBe(false)
+  const props = { ...same, selectedDeviceId: null }
+  expect(blocks.shouldComponentUpdate(props, blocks.state)).toBe(true)
 })

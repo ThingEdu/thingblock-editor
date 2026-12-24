@@ -11,7 +11,7 @@ import { packCategoryToToolboxXML, type ToolboxCategory } from '../../lib/blocks
 import makeToolboxXML from '../../lib/blocks/make-toolbox-xml'
 import { isThingEduShell } from '../../lib/desktop-host'
 import { registerBlocksActions } from '../../lib/devices/editor-actions'
-import { applyPaletteNotice, OPEN_DEVICES_CALLBACK } from '../../lib/devices/palette-notice'
+import { applyPaletteNotice, NO_BOARD_CALLBACK, OPEN_DEVICES_CALLBACK } from '../../lib/devices/palette-notice'
 import type { DeviceUse } from '../../lib/devices/project-devices'
 import log from '../../lib/log'
 import { savePreference } from '../../lib/preferences/user-preferences'
@@ -19,6 +19,7 @@ import { type ColorMode, DEFAULT_MODE, getBlocksMediaPath, getColorsForMode } fr
 import { getExtensionColors, injectExtensionCategoryMode } from '../../lib/settings/color-mode/block-helpers'
 import { CAT_BLOCKS_THEME } from '../../lib/settings/theme'
 import { BLOCKS_DEFAULT_SCALE } from '../../lib/ui/layout-constants'
+import { setDevice } from '../../reducers/board'
 import { setGeneratedCode } from '../../reducers/code'
 import { setConnectionModalExtensionId } from '../../reducers/connection-modal'
 import {
@@ -108,6 +109,7 @@ const mapStateToProps = (state: RootState) => ({
 const mapDispatchToProps = (dispatch: EditorStore['dispatch']) => ({
   onActivateCustomProcedures: (mutation: Element, callback: CustomProceduresCallback) =>
     dispatch(activateCustomProcedures(mutation, callback)),
+  onLeaveBoard: () => dispatch(setDevice(null)),
   onOpenConnectionModal: (extensionId: string) => {
     dispatch(setConnectionModalExtensionId(extensionId))
     dispatch(openConnectionModal())
@@ -221,6 +223,7 @@ export class Blocks extends Component<BlocksProps, { prompt: PromptState | null 
       this.workspace.registerButtonCallback(OPEN_DEVICES_CALLBACK, () => {
         window.__TAURI_INTERNALS__?.invoke('show_home_window', { target: 'devices' }).catch(() => {})
       })
+      this.workspace.registerButtonCallback(NO_BOARD_CALLBACK, () => this.props.onLeaveBoard())
     }
     this.unregisterActions = registerBlocksActions({
       showCategory: this.handleCategorySelected,
@@ -255,6 +258,7 @@ export class Blocks extends Component<BlocksProps, { prompt: PromptState | null 
       this.state.prompt !== nextState.prompt ||
       this.props.isVisible !== nextProps.isVisible ||
       this.renderedToolboxXML !== nextProps.toolboxXML ||
+      this.props.selectedDeviceId !== nextProps.selectedDeviceId ||
       this.props.customProceduresVisible !== nextProps.customProceduresVisible ||
       this.props.locale !== nextProps.locale ||
       this.props.anyModalVisible !== nextProps.anyModalVisible
