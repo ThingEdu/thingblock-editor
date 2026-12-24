@@ -35,3 +35,12 @@ test("without the command it awaits the plugin's async window.confirm", async ()
   vi.spyOn(window, 'confirm').mockImplementation(() => Promise.resolve(false) as unknown as boolean)
   await expect(confirmAsync('Thay thế?')).resolves.toBe(false)
 })
+
+test('in the ThingEdu shell the dialog carries the app’s name', async () => {
+  const invoke = vi.fn(() => Promise.resolve<unknown>(true))
+  window.__TAURI_INTERNALS__ = { invoke }
+  window.__THINGEDU_SHELL__ = true
+  await confirmAsync('Thay thế?')
+  delete window.__THINGEDU_SHELL__
+  expect(invoke).toHaveBeenCalledWith('confirm_dialog', expect.objectContaining({ title: 'ThingEdu' }))
+})

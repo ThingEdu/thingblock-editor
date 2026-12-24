@@ -90,7 +90,10 @@ const ShellMenuSettings = () => {
           {items.map(({ message, open }) => (
             <MenuItem
               key={message.id}
-              onClick={() => dispatch(open())}
+              onClick={() => {
+                handleOnClose()
+                dispatch(open())
+              }}
               isDataMenuItem
               onParentKeyDown={handleKeyDownOpenMenu}
             >
@@ -165,7 +168,10 @@ const WebMenuSettings = () => {
           </MenuSection>
           <MenuSection>
             <MenuItem
-              onClick={() => dispatch(openSettingsModal())}
+              onClick={() => {
+                handleOnClose()
+                dispatch(openSettingsModal())
+              }}
               isDataMenuItem
               onParentKeyDown={handleKeyDownOpenMenu}
             >

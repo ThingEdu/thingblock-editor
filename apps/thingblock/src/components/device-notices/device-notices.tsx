@@ -13,6 +13,11 @@ const messages = defineMessages({
     defaultMessage: 'Run without a board',
     description: 'Button that leaves the selected board, so that the device blocks can run',
   },
+  moved: {
+    id: 'gui.devices.moved',
+    defaultMessage: 'The location or account changed. Run the program again.',
+    description: 'Line shown when the location or account of the devices changed while a program ran',
+  },
   noAnswer: {
     id: 'gui.devices.noAnswer',
     defaultMessage: '{name} did not answer.',
@@ -44,13 +49,20 @@ const messages = defineMessages({
  */
 const DeviceNotices = ({ className }: { className?: string }) => {
   const intl = useIntl()
-  const { silent, foreign, unrunnable, retry, chooseForeign, leaveBoard } = useShellDevices()
+  const { silent, foreign, moved, unrunnable, retry, chooseForeign, leaveBoard } = useShellDevices()
 
-  if (silent.length === 0 && !foreign && !unrunnable) return null
+  if (silent.length === 0 && !foreign && !unrunnable && !moved) return null
 
   return (
     <div className={className}>
       <div aria-live="polite" className={styles.notices} role="status">
+        {moved ? (
+          <div className={styles.notice}>
+            <span>
+              <FormattedMessage {...messages.moved} />
+            </span>
+          </div>
+        ) : null}
         {unrunnable ? (
           <div className={styles.notice}>
             <span>
