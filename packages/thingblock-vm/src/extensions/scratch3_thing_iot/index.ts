@@ -120,6 +120,8 @@ class ThingIotExtension implements Extension {
     _generation = 0;
     /** The green flag was clicked and nothing stopped the project since. */
     _armed = false;
+    /** Threads alive when the latch last closed: a click no longer allows them. */
+    _revoked = new WeakSet<object>();
     /** Bumped on every green flag and stop. */
     _run = 0;
     /** The run the states were last read in: "when …" hats wait for states of the current one. */
@@ -173,7 +175,7 @@ class ThingIotExtension implements Extension {
     // The menu bar signed in, switched account or signed out.
     _onSession (session: ThingIdSession | null) {
         if (this._disposed || this._hosted()) return;
-        this._armed = false;
+        this._disarm();
         if (session) {
             this._connect();
         } else {
@@ -184,7 +186,7 @@ class ThingIotExtension implements Extension {
     // The host gave another provider, or the same one for another account.
     _onProvider () {
         if (this._disposed) return;
-        this._armed = false;
+        this._disarm();
         if (this._hosted() || this._session()) {
             this._connect();
         } else {
@@ -201,15 +203,24 @@ class ThingIotExtension implements Extension {
     }
 
     _onStop () {
-        this._armed = false;
+        this._disarm();
         this._run++;
         this._sawOther.clear();
         this._provider().stop?.();
     }
 
+    // Closes the latch. A loop the user clicked goes on running after a stop or another account, so the go-ahead
+    // of the click ends here too: it takes a new click.
+    _disarm () {
+        this._armed = false;
+        for (const thread of this.runtime?.threads ?? []) this._revoked.add(thread);
+    }
+
     // A click on a block is the user's own go-ahead.
     _allowed (util?: BlockUtility): boolean {
-        return this._armed || util?.thread?.stackClick === true;
+        if (this._armed) return true;
+        const thread = util?.thread;
+        return thread?.stackClick === true && !this._revoked.has(thread);
     }
 
     // ─── Connection ───
@@ -384,7 +395,7 @@ class ThingIotExtension implements Extension {
     }
 
     _signOut () {
-        this._armed = false;
+        this._disarm();
         this._reset();
         this._menusChanged();
     }
