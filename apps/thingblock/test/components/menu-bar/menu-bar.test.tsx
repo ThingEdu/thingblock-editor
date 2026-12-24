@@ -163,3 +163,13 @@ test.each([
 
   expect(document.documentElement.dataset.thingeduBack).toBe(mark)
 })
+
+test('in the ThingEdu shell the Settings menu closes once an item is chosen', () => {
+  inThingEduShell()
+  setUp()
+  openSettings()
+
+  fireEvent.click(screen.getByText('Appearance'))
+
+  expect(screen.getByRole('button', { name: 'Settings menu' }).getAttribute('aria-expanded')).toBe('false')
+})

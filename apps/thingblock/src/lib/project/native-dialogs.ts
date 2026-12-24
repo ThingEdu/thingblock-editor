@@ -7,6 +7,7 @@
  * labels given here; a browser uses `window.confirm`.
  */
 import type { IntlShape } from 'react-intl'
+import { isThingEduShell } from '../desktop-host'
 import sharedMessages from '../shared-messages'
 
 /**
@@ -22,7 +23,7 @@ export const confirmAsync = async (
   message: string,
   options: { title?: string; okLabel?: string; cancelLabel?: string } = {},
 ): Promise<boolean> => {
-  const { title = 'ThingBlock', okLabel = 'OK', cancelLabel = 'Cancel' } = options
+  const { title = isThingEduShell() ? 'ThingEdu' : 'ThingBlock', okLabel = 'OK', cancelLabel = 'Cancel' } = options
   const ipc = window.__TAURI_INTERNALS__
   if (ipc) {
     try {
@@ -48,7 +49,6 @@ export const confirmReplaceProject = (
   message = intl.formatMessage(sharedMessages.replaceProjectWarning),
 ): Promise<boolean> =>
   confirmAsync(message, {
-    title: 'ThingBlock',
     okLabel: intl.formatMessage(sharedMessages.replaceProjectConfirm),
     cancelLabel: intl.formatMessage(sharedMessages.cancel),
   })

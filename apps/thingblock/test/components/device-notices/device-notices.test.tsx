@@ -11,6 +11,7 @@ import { setDevice } from '../../../src/reducers/board'
 import { openExtensionLibrary } from '../../../src/reducers/modals'
 import { setProjectChanged } from '../../../src/reducers/project-changed'
 import { onFetchedProjectData, onLoadedProject, requestNewProject } from '../../../src/reducers/project-state'
+import { setRunningState } from '../../../src/reducers/vm-status'
 import { FakeShell, snapshotOf } from '../../contract/shell-devices/fake-shell'
 import { renderInEditor, vmOf } from '../render-in-editor'
 
@@ -73,6 +74,18 @@ describe('the lines about devices', () => {
     act(() => void vm.runtime.stopAll())
     expect(screen.queryByText('AT20 did not answer.')).toBeNull()
   })
+
+  test('says that a running program lost its devices when the location changes', async () => {
+    const { store } = renderInEditor(<DeviceNotices />)
+    await waitFor(() => expect(getPaletteNotice()).toBeNull())
+    act(() => void store.dispatch(setRunningState(true)))
+    shell.current = snapshotOf({ epoch: shell.current.epoch + 1 })
+
+    const line = 'The location or account changed. Run the program again.'
+    expect(await screen.findByText(line, {}, { timeout: 4000 })).toBeTruthy()
+    act(() => void vmOf(store).runtime.stopAll())
+    expect(screen.queryByText(line)).toBeNull()
+  }, 8000)
 
   test('“Program” starts the blocks on the chosen device without changing the project', async () => {
     const store = createEditorStore()

@@ -371,6 +371,7 @@
   "gui.devices.board": "Khối Thiết bị chạy trên máy tính,\nkhông nạp vào mạch.",
   "gui.devices.boardProject": "Khối Thiết bị chạy trên máy tính, không nạp vào mạch.",
   "gui.devices.noBoard": "Chạy không dùng mạch",
+  "gui.devices.moved": "Địa điểm hoặc tài khoản đã đổi. Bấm Chạy lại.",
   "peripheral.cobot.name": "Cảm biến IR CoBot",
   "peripheral.cobot.description": "Cảm biến dò line hồng ngoại của CoBot.",
   "peripheral.colourSensor.name": "Cảm biến màu (I2C)",

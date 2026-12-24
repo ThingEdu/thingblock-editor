@@ -1,5 +1,5 @@
 import classNames from 'classnames'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
 import locales from 'scratch-l10n'
 import { version } from '../../../../../package.json'
@@ -184,6 +184,17 @@ interface ModalSettingsProps {
 const ModalSettings = (props: ModalSettingsProps) => {
   const { initialTab = 'preferences', onRequestClose } = props
   const isShell = isThingEduShell()
+  // The ThingEdu app has its own version, the one its home screen shows
+  const [appVersion, setAppVersion] = useState<string | null>(null)
+  useEffect(() => {
+    if (!isThingEduShell()) return
+    window.__TAURI_INTERNALS__
+      ?.invoke('plugin:app|version')
+      .then((value) => {
+        if (typeof value === 'string') setAppVersion(value)
+      })
+      .catch(() => {})
+  }, [])
   const intl = useIntl()
   const vm = useVm()
   const dispatch = useAppDispatch()
@@ -347,7 +358,7 @@ const ModalSettings = (props: ModalSettingsProps) => {
           <div className={styles.content}>
             <div className={styles.contentHeading}>ThingBlock</div>
             <div className={styles.contentDescription}>
-              <FormattedMessage {...messages.version} values={{ version }} />
+              <FormattedMessage {...messages.version} values={{ version: appVersion ?? version }} />
             </div>
             <div className={styles.about}>
               <p>

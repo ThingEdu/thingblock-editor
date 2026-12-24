@@ -96,6 +96,8 @@ export const useShellDevices = () => {
   const [silent, setSilent] = useState<SilentDevice[]>([])
   const [foreign, setForeign] = useState<DeviceUse | null>(null)
   const [used, setUsed] = useState(false)
+  // The account or the location changed under a running program, whose commands are dropped from then on
+  const [moved, setMoved] = useState(false)
   // A "Program" link that waits for the new project it asked for
   const waitingIntent = useRef<DeviceIntent | null>(null)
   const snapshotRef = useRef<ShellSnapshot | null>(null)
@@ -119,7 +121,10 @@ export const useShellDevices = () => {
       bridge,
       buttonLabel: (number) => intlRef.current.formatMessage(messages.button, { number }),
       onSnapshot: (snapshot) => {
-        if (epoch !== null && epoch !== snapshot.epoch) setSilent([])
+        if (epoch !== null && epoch !== snapshot.epoch) {
+          setSilent([])
+          if (store.getState().scratchGui.vmStatus.running) setMoved(true)
+        }
         epoch = snapshot.epoch
         snapshotRef.current = snapshot
         setKind(noticeKindOf(snapshot))
@@ -127,7 +132,7 @@ export const useShellDevices = () => {
       },
     })
     return () => devices.dispose()
-  }, [vm, lookAtProject])
+  }, [vm, store, lookAtProject])
 
   useEffect(() => {
     const onNoAnswer = (device: SilentDevice) =>
@@ -135,7 +140,10 @@ export const useShellDevices = () => {
     const onAnswered = ({ deviceId }: { deviceId: string }) =>
       setSilent((list) => list.filter((d) => d.deviceId !== deviceId))
     // A stopped or replaced program has nothing left to try again
-    const clear = () => setSilent([])
+    const clear = () => {
+      setSilent([])
+      setMoved(false)
+    }
     const handlers = {
       THING_IOT_NO_ANSWER: onNoAnswer,
       THING_IOT_ANSWERED: onAnswered,
@@ -237,5 +245,5 @@ export const useShellDevices = () => {
 
   const leaveBoard = useCallback(() => dispatch(setDevice(null)), [dispatch])
 
-  return { silent, foreign, unrunnable: onBoard && used, retry, chooseForeign, leaveBoard }
+  return { silent, foreign, moved, unrunnable: onBoard && used, retry, chooseForeign, leaveBoard }
 }

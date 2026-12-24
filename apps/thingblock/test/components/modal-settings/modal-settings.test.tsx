@@ -26,3 +26,15 @@ test('choosing the link client sets the link mode in the store, the cookie and t
   expect(setVmLinkMode).toHaveBeenCalledWith('link')
   expect(loadResourcePacks).toHaveBeenCalled()
 })
+
+test('in the ThingEdu shell About shows the app’s version', async () => {
+  window.__THINGEDU_SHELL__ = true
+  window.__TAURI_INTERNALS__ = {
+    invoke: (cmd) => Promise.resolve(cmd === 'plugin:app|version' ? '0.9.0-preview-20261224.6' : null),
+  }
+  renderInEditor(<ModalSettings initialTab="about" onRequestClose={vi.fn()} />)
+
+  expect(await screen.findByText('Version 0.9.0-preview-20261224.6')).toBeTruthy()
+  delete window.__THINGEDU_SHELL__
+  delete window.__TAURI_INTERNALS__
+})
