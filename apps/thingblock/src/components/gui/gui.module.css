@@ -240,7 +240,8 @@ body .alerts-container {
   position: absolute;
   right: 16px;
   bottom: 16px;
-  left: 330px;
+  /* Clear of the palette, unless that would leave too little room for the lines */
+  left: max(72px, min(330px, 100% - 480px));
   z-index: 30;
   pointer-events: none;
 }
