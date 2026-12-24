@@ -1,0 +1,23 @@
+/* Tokens of the shell's design: surface variant, the soft teal of a finished save and the error container. */
+.status {
+  flex: none;
+  align-self: center;
+  margin: 0 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #f0f3f8;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.saved {
+  background: #e4f7f4;
+  color: #0b6f66;
+}
+
+.error {
+  background: #fde8ea;
+  color: #8a1c2b;
+}
