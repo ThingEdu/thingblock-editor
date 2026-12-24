@@ -143,6 +143,7 @@ const handleReport = (
                 const oldEdgeValue = thread.target.updateEdgeActivatedValue(currentBlockId, resolvedValue);
                 const edgeWasActivated = hasOldEdgeValue ? (!oldEdgeValue && resolvedValue) : resolvedValue;
                 if (!edgeWasActivated) {
+                    thread.isHatCheck = true;
                     sequencer.retireThread(thread);
                 }
             }
