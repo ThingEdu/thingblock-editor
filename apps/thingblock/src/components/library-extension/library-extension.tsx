@@ -1,6 +1,7 @@
 import { defineMessages, useIntl } from 'react-intl'
 import { useAppDispatch, useAppSelector } from '../../app/store'
 import { useVm } from '../../hooks/use-vm'
+import { isThingEduShell } from '../../lib/desktop-host'
 import extensions, { type ExtensionInfo } from '../../lib/extensions'
 import { closeExtensionLibrary } from '../../reducers/modals'
 import Library from '../library/library'
@@ -13,8 +14,6 @@ const messages = defineMessages({
     id: 'gui.extensionLibrary.chooseAnExtension',
   },
 })
-
-const items = extensions.map((extension) => ({ ...extension, key: extension.extensionId }))
 
 /**
  * The library of extensions, shown while its modal is open. Choosing one loads it, if it is not loaded yet.
@@ -29,6 +28,15 @@ const LibraryExtension = ({ onCategorySelected }: { onCategorySelected: (extensi
   const visible = useAppSelector((state) => state.scratchGui.modals.extensionLibrary)
 
   if (!visible) return null
+
+  // Real devices are reached through the ThingEdu shell; this app has no sign-in of its own for them
+  const items = extensions
+    .filter((extension) => extension.extensionId !== 'thingIot' || isThingEduShell())
+    .map((extension) => ({
+      ...extension,
+      key: extension.extensionId,
+      name: extension.nameMessage ? intl.formatMessage(extension.nameMessage) : extension.name,
+    }))
 
   const handleItemSelected = ({ extensionId }: ExtensionInfo) => {
     if (vm.extensionManager.isExtensionLoaded(extensionId)) {

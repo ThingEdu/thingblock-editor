@@ -234,3 +234,13 @@ body .alerts-container {
 :global(.ReactModal__Body--open) {
   overflow: hidden;
 }
+
+/* Lines about real devices, over the bottom of the workspace and clear of the palette. */
+.device-notices {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  left: 330px;
+  z-index: 30;
+  pointer-events: none;
+}

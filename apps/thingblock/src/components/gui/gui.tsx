@@ -13,6 +13,7 @@ import Alerts from '../alerts/alerts'
 import Blocks from '../blocks/blocks'
 import Box from '../box/box'
 import ButtonExtension from '../button-extension/button-extension'
+import DeviceNotices from '../device-notices/device-notices'
 import LibraryBoard from '../library-board/library-board'
 import LibraryPeripheral from '../library-peripheral/library-peripheral'
 import Loader from '../loader/loader'
@@ -101,6 +102,7 @@ const Gui = () => {
     >
       <Blocks />
       <ButtonExtension />
+      {isShell ? <DeviceNotices className={styles.deviceNotices} /> : null}
     </Box>
   )
 

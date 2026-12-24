@@ -286,7 +286,7 @@
   "device.cobot.description": "Robot dò đường của làng Maker: chip ESP32-C3, hai động cơ, bốn mắt dò line và cảm biến màu I2C.",
   "device.viaBanhMi.description": "Mạch robot ESP32 của MakerViet, để học sinh Việt Nam làm robot và xe tự hành.",
   "gui.crashMessage.reloadToRetry": "Rất tiếc, ThingBlock đã gặp sự cố. Hãy tải lại trang để thử lại.",
-  "gui.extension.thingIot.description": "Lập trình đèn, công tắc của lớp em bằng tài khoản ThingEdu (chế độ Live).",
+  "gui.extension.thingIot.description": "Lập trình đèn, công tắc thật.",
   "thingIot.name": "Thiết bị",
   "thingIot.statusBlock": "trạng thái tài khoản",
   "thingIot.selectClass": "chọn lớp [CLASS]",
@@ -310,5 +310,15 @@
   "thingIot.status.connected": "đã kết nối: {who} · {where}",
   "thingIot.status.unlinked": "tài khoản chưa liên kết Rogo",
   "thingIot.status.unreachable": "không tới được máy chủ, kiểm tra mạng",
-  "thingIot.status.signedOut": "chưa đăng nhập: bấm Đăng nhập Thing ID ở góc trên"
+  "thingIot.status.signedOut": "chưa đăng nhập: bấm Đăng nhập Thing ID ở góc trên",
+  "gui.extension.thingIot.name": "Thiết bị",
+  "gui.devices.locked": "Điều khiển thiết bị thật\ncần tài khoản mentor\nhoặc người lớn.",
+  "gui.devices.loading": "Đang tải thiết bị…",
+  "gui.devices.empty": "Chưa có thiết bị.",
+  "gui.devices.disconnected": "Chưa kết nối được thiết bị.",
+  "gui.devices.open": "Mở Thiết bị",
+  "gui.devices.noAnswer": "{name} không phản hồi.",
+  "gui.devices.retry": "Thử lại",
+  "gui.devices.foreign": "Bài này dùng thiết bị của tài khoản khác.",
+  "gui.devices.choose": "Chọn thiết bị"
 }
