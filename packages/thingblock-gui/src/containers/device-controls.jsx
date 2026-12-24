@@ -1,11 +1,32 @@
 import PropTypes from 'prop-types';
 import React from 'react';
+import {defineMessages, injectIntl} from 'react-intl';
 import {connect} from 'react-redux';
 import VM from '@thingblock/thingblock-vm';
 
 import DeviceControlsComponent from '../components/device-controls/device-controls.jsx';
 import {setConnectedBoard} from '../reducers/board';
 import {flushGeneratedCode} from '../lib/code-flush';
+import intlShape from '../lib/intlShape.js';
+
+const uploadProblemMessages = defineMessages({
+    deviceBlocks: {
+        id: 'gui.uploadModal.problemDeviceBlocks',
+        defaultMessage: 'Device blocks run on the computer. Remove them from the program you upload to the board.',
+        description: 'Why nothing was uploaded: the project has blocks that control devices from the computer'
+    },
+    empty: {
+        id: 'gui.uploadModal.problemEmpty',
+        defaultMessage: 'There is no program to upload yet. Attach blocks under a start block, then try again.',
+        description: 'Why nothing was uploaded: no blocks are attached to a start block'
+    },
+    failed: {
+        id: 'gui.uploadModal.problemFailed',
+        defaultMessage: 'These blocks could not be turned into code, so nothing was uploaded. ' +
+            'Check the blocks and try again.',
+        description: 'Why nothing was uploaded: code generation failed'
+    }
+});
 
 class DeviceControls extends React.Component {
     constructor (props) {
@@ -68,13 +89,20 @@ class DeviceControls extends React.Component {
             return;
         }
         const {selectedDeviceId} = this.props;
-        // Regenerate first: an edit just before pressing Upload may not have reached the code view yet.
+        // Only code generated from the workspace at this moment is uploaded.
         const fresh = flushGeneratedCode();
-        const generatedCode = fresh ? fresh.generatedCode : this.props.generatedCode;
-        if (!generatedCode.trim()) {
-            console.warn('upload: no generated code to build'); // eslint-disable-line no-console
+        const problem = fresh ? fresh.problem : 'failed';
+        if (problem) {
+            console.warn(`upload: nothing to build (${problem})`); // eslint-disable-line no-console
+            this.setState({
+                uploadStatus: 'error',
+                uploadProgress: null,
+                uploadLogs: [],
+                uploadError: this.props.intl.formatMessage(uploadProblemMessages[problem])
+            });
             return;
         }
+        const {generatedCode} = fresh;
 
         this.setState({
             uploadStatus: 'compiling',
@@ -229,8 +257,8 @@ DeviceControls.propTypes = {
         id: PropTypes.string,
         name: PropTypes.string
     }),
-    generatedCode: PropTypes.string.isRequired,
     hasSelectedDevice: PropTypes.bool.isRequired,
+    intl: intlShape.isRequired,
     isStarted: PropTypes.bool.isRequired,
     projectRunning: PropTypes.bool.isRequired,
     selectedDeviceId: PropTypes.string,
@@ -240,7 +268,6 @@ DeviceControls.propTypes = {
 
 const mapStateToProps = state => ({
     connectedBoard: state.scratchGui.board.connectedBoard,
-    generatedCode: state.scratchGui.code.generatedCode,
     hasSelectedDevice: state.scratchGui.board.selectedDeviceId !== null,
     isStarted: state.scratchGui.vmStatus.running,
     projectRunning: state.scratchGui.vmStatus.running,
@@ -252,4 +279,4 @@ const mapDispatchToProps = dispatch => ({
     setConnected: board => dispatch(setConnectedBoard(board))
 });
 
-export default connect(mapStateToProps, mapDispatchToProps)(DeviceControls);
+export default injectIntl(connect(mapStateToProps, mapDispatchToProps)(DeviceControls));

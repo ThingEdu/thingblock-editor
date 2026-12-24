@@ -9,6 +9,7 @@ describe('Blocks container onWorkspaceUpdate', () => {
             getToolboxXML: jest.fn().mockReturnValue(null),
             onWorkspaceMetricsChange: jest.fn(),
             toolboxUpdateChangeListener: jest.fn(),
+            clearGeneratedCode: jest.fn(),
             updateGeneratedCode: jest.fn(),
             updateGeneratedCodeDebounced: {cancel: jest.fn()},
             props: {
