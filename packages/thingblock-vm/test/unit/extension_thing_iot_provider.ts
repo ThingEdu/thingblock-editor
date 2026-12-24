@@ -266,3 +266,34 @@ test('the chosen device is what palette blocks start on, and the project is unto
     t.equal(vm.project.toJSON(), saved);
     t.equal(redraws(), before);
 });
+
+test('a service error while connecting is retried, not shown as signed out', async t => {
+    const provider = new FakeIotProvider();
+    const me = provider.me.bind(provider);
+    let failures = 1;
+    provider.me = () => (failures-- > 0 ? Promise.reject({status: 503, code: 'UNAVAILABLE'}) : me());
+    const {ext} = await setUp(t, {provider});
+    t.equal(ext._status, 'unreachable');
+    await wait(1200);
+    t.equal(ext._status, 'connected');
+});
+
+test('a read that began before a command does not overwrite what the command answered', async t => {
+    const provider = new FakeIotProvider();
+    provider.current = {lamp: {on: {0: false}}};
+    const {ext} = await setUp(t, {provider});
+    let answerRead: (states: any) => void = () => {};
+    provider.states = () => new Promise(resolve => {
+        answerRead = resolve;
+    });
+    const reading = ext.pollStates();
+    provider.answer = () => Promise.resolve({on: {0: true}} as any);
+    await ext.turn({DEVICE: 'lamp', STATE: 'on'}, {thread: {stackClick: true}});
+    answerRead({lamp: {on: {0: false}}});
+    await reading;
+    t.equal(ext.isOn({DEVICE: 'lamp'}), true);
+
+    provider.states = () => Promise.resolve({lamp: {on: {0: false}}} as any);
+    await ext.pollStates();
+    t.equal(ext.isOn({DEVICE: 'lamp'}), false, 'a later read counts again');
+});
