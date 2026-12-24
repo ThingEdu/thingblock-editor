@@ -1,11 +1,13 @@
 import ArgumentType from '../../extension-support/argument-type';
 import BlockType from '../../extension-support/block-type';
 import formatMessage from 'format-message';
+import type BlockUtility from '../../engine/block-utility';
 import type {Extension, ExtensionInfo, MenuItem} from '../extension';
-import {ThingIdEvent} from '../../event/event-name';
+import {RuntimeEvent, ThingIdEvent, ThingIotEvent} from '../../event/event-name';
 import type {ThingIdSession} from '../../engine/runtime';
 import {IotClient, IotError} from './iot-client';
 import type {Capability, Command, DeviceState, FetchLike, IotContext, IotDevice, Me} from './iot-client';
+import type {ControlOptions, IotProvider} from './iot-provider';
 
 /** A block argument as Scratch delivers it: a field's string, or a reporter's number. */
 type ArgValue = string | number;
@@ -13,9 +15,36 @@ type ArgValue = string | number;
 export const EXTENSION_ID = 'thingIot';
 /** States are read this often while a program runs or a "when" block waits. */
 export const STATE_POLL_MS = 2000;
+/** The same for a host's provider, which answers from the same machine. */
+export const HOSTED_POLL_MS = 1000;
+/** A command block waits at most this long, then the program goes on. */
+export const BLOCK_WAIT_MS = 5000;
 /** And this often otherwise, so that menus and reporters stay roughly current. */
 export const IDLE_POLL_MS = 10000;
 const DEVICE_REFRESH_MS = 30000;
+
+/** The blocks that list their device in each menu, and the argument holding it. */
+const MENU_USERS = {
+    devices: {argument: 'DEVICE', opcodes: ['isOnline']},
+    powerDevices: {argument: 'DEVICE', opcodes: ['turn', 'toggle', 'isOn', 'whenTurned']},
+    dimmable: {argument: 'LIGHT', opcodes: ['setBrightness', 'brightnessOf']},
+    colorLights: {argument: 'LIGHT', opcodes: ['setColor', 'setHue']},
+    whiteLights: {argument: 'LIGHT', opcodes: ['setColorTemp']}
+};
+
+// Rejects like a silent device when the provider takes too long.
+const withDeadline = <T>(work: Promise<T>): Promise<T> => {
+    let timer: ReturnType<typeof setTimeout>;
+    const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new IotError(504, 'NO_ANSWER', 'No answer in time')), BLOCK_WAIT_MS);
+    });
+    return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+};
+
+const isDropped = ({status, code}: Partial<IotError>) => status === 429 || code === 'DROPPED';
+
+const isSilent = ({status, code}: Partial<IotError>) =>
+    status === 504 || code === 'NO_ANSWER' || code === 'TIMEOUT' || code === 'DEVICE_OFFLINE';
 
 // eslint-disable-next-line @stylistic/max-len
 const blockIconURI = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOCIgZmlsbD0iIzBlOWY4ZSIvPjxwYXRoIGQ9Ik0yMCA3YTkgOSAwIDAgMC01IDE2LjVWMjdoMTB2LTMuNUE5IDkgMCAwIDAgMjAgN3oiIGZpbGw9IiNmZmQ3NGQiLz48cGF0aCBkPSJNMTYgMzBoOE0xNyAzM2g2IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTkgMTJhMTQgMTQgMCAwIDEgMy00TTMxIDEyYTE0IDE0IDAgMCAwLTMtNCIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=';
@@ -61,19 +90,21 @@ export const hexToHueSaturation = (hex: ArgValue): {hue: number, saturation: num
     return {hue: Math.round(hue) % 360, saturation: max === 0 ? 0 : Math.round((d / max) * 100)};
 };
 
-export type Status = 'signedOut' | 'connected' | 'unlinked' | 'unreachable';
+export type Status = 'signedOut' | 'connected' | 'unlinked' | 'unreachable' | 'locked';
 
 export interface ThingIotOptions {
     fetch?: FetchLike
 }
 
 /**
- * Thing IoT: the smart-home devices of the learner's class as blocks — RGB lights, multi-button switches,
- * outlets. A Live-mode extension: the blocks run in the editor and call id.thing.ai.vn, which holds the
- * device owner's Rogo session. The learner signs in to Thing ID in the menu bar; this extension follows that
- * sign-in (runtime.thingIdSession and ThingIdEvent) and has no sign-in of its own. Nothing is compiled to a
- * board. A failed command never stops the program, waits at most 3 s, and the stop button leaves devices as
- * they are.
+ * Devices ("Thiết bị"): the lights, switches and outlets of a class as blocks. A Live-mode extension: the blocks
+ * run in the editor and reach devices through a provider. The built-in one calls id.thing.ai.vn and follows the
+ * Thing ID sign-in of the menu bar (runtime.thingIdSession and ThingIdEvent); a host may give its own with
+ * `vm.setIotProvider`, and then the sign-in is not used. Nothing is compiled to a board.
+ *
+ * Real devices are only commanded after the green flag, or by a click on a block: until then, and again after
+ * stop, a new project or another account, commands are dropped and "when …" hats stay false. A failed command
+ * never stops the program, and stopping leaves devices as they are.
  */
 class ThingIotExtension implements Extension {
     runtime;
@@ -83,10 +114,22 @@ class ThingIotExtension implements Extension {
     _context: IotContext | null = null;
     _devices: IotDevice[] = [];
     _states: Record<string, DeviceState> = {};
-    /** Bumped on every (re)connection, so that polling loops of an earlier one stop. */
+    /** The device list has been read, so a device missing from it is unknown. */
+    _listLoaded = false;
+    /** Bumped on every (re)connection, so that polling and answers of an earlier one are ignored. */
     _generation = 0;
-    _timers: ReturnType<typeof setTimeout>[] = [];
+    /** The green flag was clicked and nothing stopped the project since. */
+    _armed = false;
+    /** Bumped on every green flag and stop. */
+    _run = 0;
+    /** The run the states were last read in: "when …" hats wait for states of the current one. */
+    _statesRun = 0;
+    _pollTimer: ReturnType<typeof setTimeout> | undefined;
+    _refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    _retryTimer: ReturnType<typeof setTimeout> | undefined;
     _disposed = false;
+    /** What device labels on the workspace were last drawn from. */
+    _labels = '';
     /** "when … turns …" hats that have seen their device in the other state. */
     _sawOther = new Set<string>();
 
@@ -96,17 +139,41 @@ class ThingIotExtension implements Extension {
         const fetchImpl = options.fetch ?? (globalThis.fetch?.bind(globalThis) as unknown as FetchLike);
         this._client = new IotClient(fetchImpl, () => this._session());
         this._onSession = this._onSession.bind(this);
-        runtime?.events?.on?.(ThingIdEvent.SESSION, this._onSession);
-        if (this._session()) this._connect();
+        this._onProvider = this._onProvider.bind(this);
+        this._onProjectStart = this._onProjectStart.bind(this);
+        this._onStop = this._onStop.bind(this);
+        this._menusChanged = this._menusChanged.bind(this);
+        this._listeners().forEach(([name, listener]) => runtime?.events?.on?.(name, listener));
+        if (runtime?.iotProvider || this._session()) this._connect();
+    }
+
+    _listeners (): [string, (...args: any[]) => void][] {
+        return [
+            [ThingIdEvent.SESSION, this._onSession],
+            [ThingIotEvent.PROVIDER, this._onProvider],
+            [ThingIotEvent.DEFAULT_DEVICE, this._menusChanged],
+            [RuntimeEvent.PROJECT_START, this._onProjectStart],
+            [RuntimeEvent.PROJECT_STOP_ALL, this._onStop]
+        ];
     }
 
     _session (): ThingIdSession | null {
         return this.runtime?.thingIdSession ?? null;
     }
 
+    /** Devices come from the host's provider instead of id.thing.ai.vn. */
+    _hosted (): boolean {
+        return Boolean(this.runtime?.iotProvider);
+    }
+
+    _provider (): IotProvider {
+        return this.runtime?.iotProvider ?? this._client;
+    }
+
     // The menu bar signed in, switched account or signed out.
     _onSession (session: ThingIdSession | null) {
-        if (this._disposed) return;
+        if (this._disposed || this._hosted()) return;
+        this._armed = false;
         if (session) {
             this._connect();
         } else {
@@ -114,62 +181,150 @@ class ThingIotExtension implements Extension {
         }
     }
 
-    // ─── Connection ───
-
-    _later (task: () => void, ms: number) {
-        if (!this._disposed) this._timers.push(setTimeout(task, ms));
+    // The host gave another provider, or the same one for another account.
+    _onProvider () {
+        if (this._disposed) return;
+        this._armed = false;
+        if (this._hosted() || this._session()) {
+            this._connect();
+        } else {
+            this._signOut();
+        }
     }
+
+    _onProjectStart () {
+        this._armed = true;
+        this._run++;
+        this._sawOther.clear();
+        // The states at hand may be up to IDLE_POLL_MS old.
+        if (this._status === 'connected' || this._status === 'unreachable') this._poll();
+    }
+
+    _onStop () {
+        this._armed = false;
+        this._run++;
+        this._sawOther.clear();
+        this._provider().stop?.();
+    }
+
+    // A click on a block is the user's own go-ahead.
+    _allowed (util?: BlockUtility): boolean {
+        return this._armed || util?.thread?.stackClick === true;
+    }
+
+    // ─── Connection ───
 
     dispose () {
         this._disposed = true;
-        this.runtime?.events?.off?.(ThingIdEvent.SESSION, this._onSession);
+        this._listeners().forEach(([name, listener]) => this.runtime?.events?.off?.(name, listener));
+        this._reset();
+    }
+
+    // Forgets the account and its devices, and stops reading them.
+    _reset () {
         this._generation++;
-        for (const timer of this._timers) clearTimeout(timer);
-        this._timers = [];
+        clearTimeout(this._pollTimer);
+        clearTimeout(this._refreshTimer);
+        clearTimeout(this._retryTimer);
+        this._status = 'signedOut';
+        this._me = null;
+        this._context = null;
+        this._devices = [];
+        this._states = {};
+        this._listLoaded = false;
+        this._sawOther.clear();
+    }
+
+    _retryConnect () {
+        if (this._disposed) return;
+        this._retryTimer = setTimeout(() => this._connect(), this._pollMs());
     }
 
     // Reads who is signed in, the class and group in use, then keeps devices and states fresh.
     async _connect () {
-        const generation = ++this._generation;
+        this._reset();
+        const generation = this._generation;
+        const provider = this._provider();
+        if (provider.locked) {
+            this._status = 'locked';
+            this._menusChanged();
+            return;
+        }
+        this._menusChanged();
         try {
-            const me = await this._client.me();
+            const me = await provider.me();
             if (generation !== this._generation) return;
             this._me = me;
             if (me.rogoLinked === false) {
                 this._status = 'unlinked';
                 return;
             }
-            this._context = await this._client.context();
+            const context = await provider.context();
+            if (generation !== this._generation) return;
+            this._context = context;
             await this.refreshDevices();
             await this.pollStates();
             if (generation !== this._generation) return;
-            this._status = 'connected';
-            this._menusChanged();
         } catch (error) {
             if (generation !== this._generation) return;
             this._lost(error);
-            // Server unreachable while connecting: start over a bit later.
-            if (this._status === 'unreachable') this._later(() => this._connect(), STATE_POLL_MS);
+            // Unreachable while connecting: start over a bit later.
+            if (this._status === 'unreachable') this._retryConnect();
             return;
         }
-        const poll = async () => {
-            if (generation !== this._generation) return;
-            if (this._status === 'connected' || this._status === 'unreachable') await this.pollStates();
-            this._later(poll, this._wantsFastPolling() ? STATE_POLL_MS : IDLE_POLL_MS);
-        };
-        this._later(poll, STATE_POLL_MS);
-        const refresh = async () => {
-            if (generation !== this._generation) return;
+        if (!this._listLoaded) {
+            this._status = 'unreachable';
+            this._retryConnect();
+            return;
+        }
+        this._status = 'connected';
+        this._menusChanged();
+        this._schedulePoll();
+        this._scheduleRefresh();
+    }
+
+    _pollMs (): number {
+        return this._hosted() ? HOSTED_POLL_MS : STATE_POLL_MS;
+    }
+
+    _schedulePoll () {
+        clearTimeout(this._pollTimer);
+        if (this._disposed) return;
+        this._pollTimer = setTimeout(() => this._poll(),
+            this._wantsFastPolling() ? this._pollMs() : IDLE_POLL_MS);
+    }
+
+    async _poll () {
+        const generation = this._generation;
+        clearTimeout(this._pollTimer);
+        await this.pollStates();
+        if (generation === this._generation) this._schedulePoll();
+    }
+
+    _scheduleRefresh () {
+        const generation = this._generation;
+        clearTimeout(this._refreshTimer);
+        if (this._disposed) return;
+        this._refreshTimer = setTimeout(async () => {
             if (this._status === 'connected') await this.refreshDevices();
-            this._later(refresh, DEVICE_REFRESH_MS);
-        };
-        this._later(refresh, DEVICE_REFRESH_MS);
+            if (generation === this._generation) this._scheduleRefresh();
+        }, DEVICE_REFRESH_MS);
     }
 
     // Menus are listed when the palette is built; ask for a new palette once devices, classes or the
-    // sign-in change, or the menus would keep saying "(sign in first)".
+    // sign-in change, or the menus would keep saying "(sign in first)". Blocks already on the workspace
+    // are redrawn when the names of their devices change.
     _menusChanged () {
         this.runtime?.requestToolboxExtensionsUpdate?.();
+        const labels = JSON.stringify([
+            this._knowsDevices(),
+            this._devices.map(d => [d.id, d.name, d.channels])
+        ]);
+        if (labels === this._labels) return;
+        this._labels = labels;
+        if (Object.values(MENU_USERS).some(users => this._usedTargets(users).length > 0)) {
+            this.runtime?.requestBlocksUpdate?.();
+        }
     }
 
     // Fast while a script runs, or while the project has a "when …" block of this extension waiting.
@@ -185,45 +340,52 @@ class ThingIotExtension implements Extension {
     }
 
     async refreshDevices () {
+        const generation = this._generation;
         try {
-            const devices = await this._client.devices();
-            const changed = JSON.stringify(devices) !== JSON.stringify(this._devices);
+            const devices = await this._provider().devices();
+            if (generation !== this._generation) return;
+            const changed = !this._listLoaded || JSON.stringify(devices) !== JSON.stringify(this._devices);
             this._devices = devices;
+            this._listLoaded = true;
             if (changed && this._status === 'connected') this._menusChanged();
         } catch (error) {
-            this._lost(error);
+            if (generation === this._generation) this._lost(error);
         }
     }
 
     async pollStates () {
+        const generation = this._generation;
+        const run = this._run;
         try {
-            this._states = await this._client.states();
-            if (this._status === 'unreachable') this._status = 'connected';
+            const states = await this._provider().states();
+            if (generation !== this._generation) return;
+            this._states = states;
+            this._statesRun = run;
+            if (this._status === 'unreachable' && this._listLoaded) {
+                this._status = 'connected';
+                this._menusChanged();
+            }
         } catch (error) {
-            this._lost(error);
+            if (generation === this._generation) this._lost(error);
         }
     }
 
     // 401: the token expired or was revoked; the menu bar signs out. Status 0: the server could not be reached,
     // keep trying.
     _lost (error: unknown) {
-        if (!(error instanceof IotError)) return;
-        if (error.status === 401) {
+        const status = (error as Partial<IotError> | null)?.status;
+        if (status === 401) {
             this._signOut();
-            if (this._session()) this.runtime?.events?.emit?.(ThingIdEvent.SESSION_EXPIRED);
-        } else if (error.status === 0) {
+            if (!this._hosted() && this._session()) this.runtime?.events?.emit?.(ThingIdEvent.SESSION_EXPIRED);
+        } else if (status === 0 && this._status !== 'unreachable') {
             this._status = 'unreachable';
+            this._menusChanged();
         }
     }
 
     _signOut () {
-        this._generation++;
-        this._status = 'signedOut';
-        this._me = null;
-        this._context = null;
-        this._devices = [];
-        this._states = {};
-        this._sawOther.clear();
+        this._armed = false;
+        this._reset();
         this._menusChanged();
     }
 
@@ -231,6 +393,7 @@ class ThingIotExtension implements Extension {
 
     async selectClass (args: {CLASS: ArgValue}) {
         const classId = String(args.CLASS);
+        if (!this._provider().features.contexts) return;
         if (!classId || this._status !== 'connected' || classId === this._context?.classId) return;
         await this._changeContext(classId);
     }
@@ -238,13 +401,14 @@ class ThingIotExtension implements Extension {
     async selectGroup (args: {GROUP: ArgValue}) {
         const groupId = String(args.GROUP);
         const classId = this._context?.classId;
+        if (!this._provider().features.contexts) return;
         if (!groupId || !classId || this._status !== 'connected' || groupId === this._context?.groupId) return;
         await this._changeContext(classId, groupId);
     }
 
     async _changeContext (classId: string, groupId?: string) {
         try {
-            this._context = await this._client.selectContext(classId, groupId);
+            this._context = await this._provider().selectContext(classId, groupId);
             await this.refreshDevices();
             await this.pollStates();
             this._menusChanged();
@@ -261,6 +425,8 @@ class ThingIotExtension implements Extension {
     }
 
     status (): string {
+        // The text is about the Thing ID sign-in, which a host's provider does not use.
+        if (this._hosted()) return '';
         switch (this._status) {
         case 'connected':
             return msg('status.connected', 'connected: {who} · {where}', 'Signed in; who is the account name, ' +
@@ -277,20 +443,58 @@ class ThingIotExtension implements Extension {
     }
 
     isOnline (args: {DEVICE: ArgValue}): boolean {
+        if (!this._provider().features.online) return false;
         return this._states[decodeTarget(args.DEVICE).deviceId]?.online === true;
     }
 
     // ─── Menus (from what was last read, as menus must answer at once) ───
 
     _hint (): MenuItem[] {
-        const text = this._status === 'connected' ?
+        const text = this._status === 'connected' || this._hosted() ?
             msg('menu.none', '(none)', 'Empty menu') :
             msg('menu.signedOut', '(sign in at the top)', 'Menu before signing in to Thing ID');
         return [{text, value: ''}];
     }
 
-    _deviceMenu (capability: Capability | null, perChannel: boolean): MenuItem[] {
-        const items: MenuItem[] = [];
+    // A device missing from the list is only "unknown" once the list has been read.
+    _knowsDevices (): boolean {
+        return this._status === 'connected' && this._listLoaded;
+    }
+
+    _known (deviceId: string, element?: number): boolean {
+        const device = this._devices.find(d => d.id === deviceId);
+        if (!device) return false;
+        return typeof element !== 'number' || device.channels.some(c => c.element === element);
+    }
+
+    // The devices named by blocks of the project.
+    _usedTargets ({argument, opcodes}: {argument: string, opcodes: string[]}): string[] {
+        const wanted = new Set(opcodes.map(opcode => `${EXTENSION_ID}_${opcode}`));
+        const used = new Set<string>();
+        for (const target of this.runtime?.targets ?? []) {
+            for (const block of Object.values<any>(target?.blocks?._blocks ?? {})) {
+                if (wanted.has(block.opcode) && block.fields?.[argument]?.value) {
+                    used.add(String(block.fields[argument].value));
+                }
+            }
+        }
+        return [...used];
+    }
+
+    _targetName (value: string): string {
+        const {deviceId, element} = decodeTarget(value);
+        const device = this._devices.find(d => d.id === deviceId);
+        if (device && this._known(deviceId, element)) {
+            const channel = device.channels.find(c => c.element === element);
+            return channel ? `${device.name} · ${channel.label}` : device.name;
+        }
+        return this._knowsDevices() ?
+            msg('menu.unknown', 'Unknown device', 'A device in a project that this account does not have') :
+            msg('menu.device', 'Device', 'A device whose name is not known yet');
+    }
+
+    _deviceMenu (menu: keyof typeof MENU_USERS, capability: Capability | null, perChannel: boolean): MenuItem[] {
+        const items: {text: string, value: string}[] = [];
         for (const device of this._devices) {
             if (capability && !device.capabilities.includes(capability)) continue;
             if (perChannel && device.channels.length > 1) {
@@ -302,27 +506,32 @@ class ThingIotExtension implements Extension {
                 items.push({text: device.name, value: encodeTarget(device.id)});
             }
         }
-        return items.length > 0 ? items : this._hint();
+        const listed = new Set(items.map(item => item.value));
+        // Devices that blocks already name but the list does not offer keep their value and get a label.
+        const others = this._usedTargets(MENU_USERS[menu])
+            .filter(value => !listed.has(value))
+            .map(value => ({text: this._targetName(value), value}));
+        return [...(items.length > 0 ? items : this._hint()), ...others];
     }
 
     powerMenu () {
-        return this._deviceMenu('power', true);
+        return this._deviceMenu('powerDevices', 'power', true);
     }
 
     deviceMenu () {
-        return this._deviceMenu(null, false);
+        return this._deviceMenu('devices', null, false);
     }
 
     dimmableMenu () {
-        return this._deviceMenu('brightness', false);
+        return this._deviceMenu('dimmable', 'brightness', false);
     }
 
     colorMenu () {
-        return this._deviceMenu('color', false);
+        return this._deviceMenu('colorLights', 'color', false);
     }
 
     whiteMenu () {
-        return this._deviceMenu('color_temp', false);
+        return this._deviceMenu('whiteLights', 'color_temp', false);
     }
 
     classMenu (): MenuItem[] {
@@ -338,47 +547,78 @@ class ThingIotExtension implements Extension {
 
     // ─── Blocks: devices ───
 
-    async _send (target: ArgValue, command: Command) {
-        const {deviceId} = decodeTarget(target);
-        if (!deviceId || this._status !== 'connected') return;
+    _send (target: ArgValue, command: Command, util?: BlockUtility) {
+        if (!this._allowed(util)) return;
+        return this._control(target, command);
+    }
+
+    async _control (target: ArgValue, command: Command, options?: ControlOptions) {
+        const {deviceId, element} = decodeTarget(target);
+        // Only a device of this account's list is ever commanded, never a look-alike.
+        if (this._status !== 'connected' || !this._known(deviceId, element)) return;
+        const generation = this._generation;
+        const run = this._run;
         try {
-            const state = await this._client.control(deviceId, command);
+            const state = await withDeadline(this._provider().control(deviceId, command, options));
+            if (generation !== this._generation) return;
             // Shown at once by "is on?" and the reporters, without waiting for the next poll.
             if (state) this._states = {...this._states, [deviceId]: state};
+            this.runtime?.events?.emit?.(ThingIotEvent.ANSWERED, {deviceId});
         } catch (error) {
             // Refused, rate-limited, offline or slow: the child's program goes on.
+            if (generation !== this._generation) return;
             this._lost(error);
+            const failure = (error ?? {}) as Partial<IotError>;
+            if (isDropped(failure)) return;
             console.warn(`thingIot: ${command.action} on ${deviceId} failed`, error);
+            if (isSilent(failure) && run === this._run) this._reportSilent(deviceId, target, command, generation);
         }
     }
 
-    turn (args: {DEVICE: ArgValue, STATE: ArgValue}) {
+    // Tells the editor, which offers to try again while neither the run nor the account has changed.
+    _reportSilent (deviceId: string, target: ArgValue, command: Command, generation: number) {
+        const run = this._run;
+        this.runtime?.events?.emit?.(ThingIotEvent.NO_ANSWER, {
+            deviceId,
+            name: this._targetName(String(target)),
+            retry: async () => {
+                if (run !== this._run || generation !== this._generation) return;
+                await this._control(target, command, {retry: true});
+            }
+        });
+    }
+
+    turn (args: {DEVICE: ArgValue, STATE: ArgValue}, util?: BlockUtility) {
         const {element} = decodeTarget(args.DEVICE);
         const on = args.STATE === 'on';
         const command: Command = typeof element === 'number' ? {action: 'power', on, element} : {action: 'power', on};
-        return this._send(args.DEVICE, command);
+        return this._send(args.DEVICE, command, util);
     }
 
-    toggle (args: {DEVICE: ArgValue}) {
+    toggle (args: {DEVICE: ArgValue}, util?: BlockUtility) {
         const {element} = decodeTarget(args.DEVICE);
-        return this._send(args.DEVICE, typeof element === 'number' ? {action: 'toggle', element} : {action: 'toggle'});
+        return this._send(args.DEVICE,
+            typeof element === 'number' ? {action: 'toggle', element} : {action: 'toggle'}, util);
     }
 
-    setBrightness (args: {LIGHT: ArgValue, VALUE: ArgValue}) {
-        return this._send(args.LIGHT, {action: 'brightness', value: clamp(args.VALUE, 0, 100)});
+    setBrightness (args: {LIGHT: ArgValue, VALUE: ArgValue}, util?: BlockUtility) {
+        return this._send(args.LIGHT, {action: 'brightness', value: clamp(args.VALUE, 0, 100)}, util);
     }
 
-    setColor (args: {LIGHT: ArgValue, COLOR: ArgValue}) {
-        return this._send(args.LIGHT, {action: 'color', ...hexToHueSaturation(args.COLOR)});
+    setColor (args: {LIGHT: ArgValue, COLOR: ArgValue}, util?: BlockUtility) {
+        // A service that reads only the hue would turn white into red.
+        if (!this._provider().features.saturation) return;
+        return this._send(args.LIGHT, {action: 'color', ...hexToHueSaturation(args.COLOR)}, util);
     }
 
-    setHue (args: {LIGHT: ArgValue, HUE: ArgValue}) {
+    setHue (args: {LIGHT: ArgValue, HUE: ArgValue}, util?: BlockUtility) {
         const hue = ((Math.round(Number(args.HUE) || 0) % 360) + 360) % 360;
-        return this._send(args.LIGHT, {action: 'color', hue, saturation: 100});
+        return this._send(args.LIGHT, {action: 'color', hue, saturation: 100}, util);
     }
 
-    setColorTemp (args: {LIGHT: ArgValue, KELVIN: ArgValue}) {
-        return this._send(args.LIGHT, {action: 'color_temp', kelvin: clamp(args.KELVIN, 2700, 6500)});
+    setColorTemp (args: {LIGHT: ArgValue, KELVIN: ArgValue}, util?: BlockUtility) {
+        if (!this._provider().features.colorTemp) return;
+        return this._send(args.LIGHT, {action: 'color_temp', kelvin: clamp(args.KELVIN, 2700, 6500)}, util);
     }
 
     isOn (args: {DEVICE: ArgValue}): boolean {
@@ -396,8 +636,10 @@ class ThingIotExtension implements Extension {
 
     // Fires on a change only: a switch that is already off when the project starts does not count as
     // "turned off". The hat must first have seen the other state.
-    whenTurned (args: {DEVICE: ArgValue, STATE: ArgValue}): boolean {
+    whenTurned (args: {DEVICE: ArgValue, STATE: ArgValue}, util?: BlockUtility): boolean {
         const {deviceId} = decodeTarget(args.DEVICE);
+        if (!this._allowed(util)) return false;
+        if (this._armed && this._statesRun !== this._run) return false;
         if (!this._states[deviceId]?.on) return false;
         const key = `${args.DEVICE}|${args.STATE}`;
         const matches = this.isOn(args) === (args.STATE === 'on');
@@ -410,9 +652,16 @@ class ThingIotExtension implements Extension {
     getInfo (): ExtensionInfo {
         // The first item of a menu as the default: the palette is redrawn only when its blocks change, so
         // this is what turns "(sign in first)" into a real device once the learner is signed in.
+        const chosen = this.runtime?.iotDefaultDevice;
         const first = (items: MenuItem[]): string => {
-            const item = items[0];
-            return typeof item === 'string' ? item : (item?.value ?? '');
+            const values = items.map(item => (typeof item === 'string' ? item : item.value));
+            if (chosen && this._known(chosen.id)) {
+                const exact = encodeTarget(chosen.id, chosen.element);
+                const match = values.find(value => value === exact) ??
+                    values.find(value => decodeTarget(value).deviceId === chosen.id);
+                if (match) return match;
+            }
+            return values[0] ?? '';
         };
         const defaults: Record<string, string> = {
             classes: first(this.classMenu()),
@@ -424,9 +673,26 @@ class ThingIotExtension implements Extension {
             whiteLights: first(this.whiteMenu())
         };
         const device = (menu: string) => ({type: ArgumentType.STRING, menu, defaultValue: defaults[menu]});
-        return {
+
+        const {features, locked} = this._provider();
+        const hosted = this._hosted();
+        const noDevice = (capability: Capability) =>
+            hosted && !this._devices.some(d => d.capabilities.includes(capability));
+        // Hidden, never removed: a project that has the block must still open.
+        const hidden: Record<string, boolean> = {
+            status: hosted,
+            selectClass: !features.contexts,
+            selectGroup: !features.contexts,
+            isOnline: !features.online,
+            setBrightness: noDevice('brightness'),
+            setColor: !features.saturation || noDevice('color'),
+            setHue: noDevice('color'),
+            setColorTemp: !features.colorTemp,
+            brightnessOf: hosted
+        };
+        const info: ExtensionInfo = {
             id: EXTENSION_ID,
-            name: msg('name', 'Thing IoT', 'Name of the Thing IoT extension'),
+            name: msg('name', 'Devices', 'Name of the block category for real devices'),
             blockIconURI,
             color1: '#0e9f8e',
             color2: '#0b8a7b',
@@ -435,7 +701,7 @@ class ThingIotExtension implements Extension {
                 {
                     opcode: 'status',
                     blockType: BlockType.REPORTER,
-                    text: msg('statusBlock', 'Thing IoT status', 'Reporter: signed in, and to which class')
+                    text: msg('statusBlock', 'account status', 'Reporter: signed in, and to which class')
                 },
                 {
                     opcode: 'selectClass',
@@ -540,6 +806,9 @@ class ThingIotExtension implements Extension {
                 }
             }
         };
+        info.blocks = info.blocks?.map(block => (block === '---' ? block :
+            {...block, hideFromPalette: locked === true || hidden[block.opcode as string] === true}));
+        return info;
     }
 }
 

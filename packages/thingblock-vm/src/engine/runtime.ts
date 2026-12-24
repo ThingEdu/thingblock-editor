@@ -50,6 +50,8 @@ import type {Block} from './block-types';
 let stepProfilerId = -1;
 let stepThreadsProfilerId = -1;
 
+import type {IotDefaultDevice, IotProvider} from '../extensions/scratch3_thing_iot/iot-provider';
+
 export type BlockFunction = (args: Record<string, unknown>, util: BlockUtility) => unknown;
 
 /** Who is signed in to Thing ID (id.thing.ai.vn), as the GUI's menu bar set it. */
@@ -141,6 +143,11 @@ class Runtime {
 
     /** The Thing ID sign-in shared by the editor and extensions; null while signed out. */
     thingIdSession: ThingIdSession | null = null;
+
+    /** The host's source of devices for the device blocks; null for the built-in web client. */
+    iotProvider: IotProvider | null = null;
+    /** The device the palette's device blocks start on. */
+    iotDefaultDevice: IotDefaultDevice | null = null;
     /** 30 TPS instead of 60. */
     compatibilityMode = false;
     _steppingInterval: ReturnType<typeof setInterval> | null = null;

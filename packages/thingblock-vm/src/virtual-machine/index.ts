@@ -8,8 +8,9 @@ import Runtime from '../engine/runtime';
 import type {ThingIdSession} from '../engine/runtime';
 import type Variable from '../engine/variable';
 import {EventBus} from '../event/event-bus';
-import {RuntimeEvent, ThingIdEvent, VMEvent} from '../event/event-name';
+import {RuntimeEvent, ThingIdEvent, ThingIotEvent, VMEvent} from '../event/event-name';
 import type {Emit} from '../event/type';
+import type {IotDefaultDevice, IotProvider} from '../extensions/scratch3_thing_iot/iot-provider';
 
 import DeviceManager from './device-manager';
 import LinkController from './link-controller';
@@ -88,6 +89,26 @@ export default class VirtualMachine {
     setThingIdSession (session: ThingIdSession | null): void {
         this.runtime.thingIdSession = session;
         this.events.emit(ThingIdEvent.SESSION, session);
+    }
+
+    /**
+     * Gives the device blocks another source of devices than id.thing.ai.vn. Call again with the same provider
+     * when its account, features or lock change.
+     * @param provider - the source, or null for the built-in web client.
+     */
+    setIotProvider (provider: IotProvider | null): void {
+        this.runtime.iotProvider?.stop?.();
+        this.runtime.iotProvider = provider;
+        this.events.emit(ThingIotEvent.PROVIDER, provider);
+    }
+
+    /**
+     * Makes the palette's device blocks start on a device. The project is not changed.
+     * @param device - the device, or null for the first one.
+     */
+    setIotDefaultDevice (device: IotDefaultDevice | null): void {
+        this.runtime.iotDefaultDevice = device;
+        this.events.emit(ThingIotEvent.DEFAULT_DEVICE, device);
     }
 
     /** Start running the VM - do this before anything else. */

@@ -29,6 +29,9 @@ Tài khoản (mật khẩu đều là `123`):
 Trên bảng mô phỏng: bấm nút công tắc như người bấm tay (khối "khi … chuyển …" bắt được), "Rút điện" để thử thiết bị
 mất kết nối, "Đặt lại" để về trạng thái đầu.
 
+
+Đèn chỉ đổi sau khi bấm cờ xanh hoặc bấm vào khối; khối "khi … chuyển …" không chạy trước khi bấm cờ và sau khi bấm dừng.
+
 ## Hợp đồng đề xuất
 
 Mọi trả lời có dạng `{"ok": true, "data": …}` hoặc `{"ok": false, "error": {"code", "message", "retryable"}}`,

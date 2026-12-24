@@ -6,7 +6,7 @@ import {IotClient} from '../../src/extensions/scratch3_thing_iot/iot-client.ts';
 import type {FetchLike} from '../../src/extensions/scratch3_thing_iot/iot-client.ts';
 import type {MenuItem} from '../../src/extensions/extension.ts';
 import type {ThingIdSession} from '../../src/engine/runtime.ts';
-import {ThingIdEvent} from '../../src/event/event-name.ts';
+import {RuntimeEvent, ThingIdEvent} from '../../src/event/event-name.ts';
 import VirtualMachine from '../../src/virtual-machine/index.ts';
 
 // The blocks talk real HTTP to the mock id.thing.ai.vn that the demo uses (scripts/thing-iot-mock),
@@ -66,6 +66,9 @@ const makeExtension = (fetchImpl: FetchLike = httpFetch) => {
     // Signs in from the menu bar.
     const signIn = async (base: string, username = 'hs01') => {
         runtime.setSession({server: base, token: await tokenFor(base, username), name: username});
+        await settle();
+        // As the green flag does.
+        runtime.events.emit(RuntimeEvent.PROJECT_START);
         await settle();
     };
     return {ext, runtime, signIn};

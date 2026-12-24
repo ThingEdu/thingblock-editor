@@ -10,6 +10,8 @@
  * gets its sign-in token is not settled. `scripts/thing-iot-mock` serves this contract for trying the blocks.
  */
 
+import type {Features, IotProvider} from './iot-provider';
+
 /** A command waits at most this long for the server (and the mesh behind it) to answer. */
 export const COMMAND_TIMEOUT_MS = 3000;
 const READ_TIMEOUT_MS = 5000;
@@ -93,7 +95,8 @@ export class IotError extends Error {
 /** The Thing ID sign-in the client works for; null while nobody is signed in. */
 export type SessionSource = () => {server: string, token: string} | null;
 
-export class IotClient {
+export class IotClient implements IotProvider {
+    readonly features: Features = {saturation: true, colorTemp: true, online: true, contexts: true};
     private readonly _fetch: FetchLike;
     private readonly _session: SessionSource;
 
