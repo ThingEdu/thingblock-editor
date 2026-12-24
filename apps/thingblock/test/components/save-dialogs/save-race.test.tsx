@@ -263,3 +263,18 @@ describe('a window of another account (F77)', () => {
     expect(await screen.findByText('Not available yet')).toBeTruthy()
   })
 })
+
+describe('a project chosen while a save is under way (F76)', () => {
+  test('opens when the save ends, without the window being focused again', async () => {
+    const { load } = setUp()
+    await startHeldSave()
+    shell.open = { doc: 'doc-Y', title: 'Bài Y', content: 'AAAA' }
+    act(() => void window.dispatchEvent(new Event(INTENT_EVENT)))
+    await settle()
+    expect(load).not.toHaveBeenCalled()
+
+    act(() => shell.release())
+    await waitFor(() => expect(load).toHaveBeenCalled(), { timeout: 2000 })
+    expect(getCloudDoc()).toBe('doc-Y')
+  })
+})
