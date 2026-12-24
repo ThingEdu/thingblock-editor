@@ -120,6 +120,8 @@ class ThingIotExtension implements Extension {
     _generation = 0;
     /** The green flag was clicked and nothing stopped the project since. */
     _armed = false;
+    /** Since the last green flag its scripts ended with no "when …" block waiting: such blocks stay quiet. */
+    _runOver = false;
     /** Threads alive when the latch last closed: a click no longer allows them. */
     _revoked = new WeakSet<object>();
     /** Bumped on every green flag and stop. */
@@ -200,6 +202,7 @@ class ThingIotExtension implements Extension {
 
     _onProjectStart () {
         this._armed = true;
+        this._runOver = false;
         this._run++;
         this._sawOther.clear();
         // The states at hand may be up to IDLE_POLL_MS old.
@@ -221,11 +224,18 @@ class ThingIotExtension implements Extension {
     }
 
     // After the green flag a "when …" script waits for its device until stop: the project is still running.
+    // The runtime asks after every step, so this also sees the flag's run end; a block built after that is not
+    // part of it, and waits for the next flag. Clicks and key presses still command devices until stop.
     _isListening (): boolean {
-        if (!this._armed) return false;
-        return (this.runtime?.targets ?? []).some((target: any) =>
+        if (!this._armed || this._runOver) return false;
+        const waiting = (this.runtime?.targets ?? []).some((target: any) =>
             Object.values<any>(target?.blocks?._blocks ?? {}).some(block =>
                 block.opcode === `${EXTENSION_ID}_whenTurned` && block.topLevel && block.next));
+        if (!waiting) {
+            this._runOver = !(this.runtime?.threads ?? []).some((thread: any) =>
+                !thread.isHatCheck && !thread.updateMonitor);
+        }
+        return waiting;
     }
 
     // A click on a block is the user's own go-ahead.
@@ -675,6 +685,7 @@ class ThingIotExtension implements Extension {
     whenTurned (args: {DEVICE: ArgValue, STATE: ArgValue}, util?: BlockUtility): boolean {
         const {deviceId} = decodeTarget(args.DEVICE);
         if (!this._allowed(util)) return false;
+        if (this._runOver && util?.thread?.stackClick !== true) return false;
         if (this._armed && this._statesRun !== this._run) return false;
         if (!this._states[deviceId]?.on) return false;
         const key = `${args.DEVICE}|${args.STATE}`;
