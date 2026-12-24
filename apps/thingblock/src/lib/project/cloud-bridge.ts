@@ -20,7 +20,15 @@
  * not ask about unsaved changes first: the editor does.
  */
 
-export const CLOUD_REASONS = ['student', 'not_allowed', 'offline', 'signed_out', 'unavailable'] as const
+export const CLOUD_REASONS = [
+  'student',
+  'not_allowed',
+  'offline',
+  'signed_out',
+  'unavailable',
+  // The editor's window belongs to another account than the one now signed in
+  'other_account',
+] as const
 
 export type CloudReason = (typeof CLOUD_REASONS)[number]
 
@@ -129,7 +137,12 @@ export const readCloudState = async (): Promise<CloudState | null> => {
   try {
     const state = (await invoke('cloud_state')) as Partial<CloudState> | null | undefined
     if (typeof state?.canSave !== 'boolean') return null
-    return { canSave: state.canSave, reason: state.reason ?? null, accountLabel: state.accountLabel ?? null }
+    const reason = state.reason ?? null
+    return {
+      canSave: state.canSave,
+      reason: reason === null || CLOUD_REASONS.includes(reason) ? reason : 'unavailable',
+      accountLabel: state.accountLabel ?? null,
+    }
   } catch {
     return null
   }

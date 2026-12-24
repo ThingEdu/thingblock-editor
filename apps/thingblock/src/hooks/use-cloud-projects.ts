@@ -2,8 +2,9 @@ import { useEffect } from 'react'
 import { useAppSelector, useAppStore } from '../app/store'
 import log from '../lib/log'
 import { INTENT_EVENT, takeCloudProject } from '../lib/project/cloud-bridge'
-import { setCloudDoc, showFileInWindowTitle } from '../lib/project/project-file'
+import { leaveProject, setCloudDoc, showFileInWindowTitle } from '../lib/project/project-file'
 import { projectSaver } from '../lib/project/project-saver'
+import { showAlertWithTimeout } from '../reducers/alerts'
 import { closeLoadingProject, openLoadingProject } from '../reducers/modals'
 import { LoadingState, onLoadedProject, requestProjectUpload } from '../reducers/project-state'
 import { setProjectTitle } from '../reducers/project-title'
@@ -36,6 +37,9 @@ export const useCloudProjects = () => {
       store.dispatch(requestProjectUpload())
       if (store.getState().scratchGui.projectState.loadingState !== LoadingState.LOADING_VM_FILE_UPLOAD) return
       store.dispatch(openLoadingProject())
+      // Before the load, which clears the open project even when it fails: nothing may be saved over it after that
+      leaveProject()
+      store.dispatch(setSaveLocation(null))
       let loaded = false
       try {
         await vm.project.load(project.data)
@@ -46,6 +50,8 @@ export const useCloudProjects = () => {
         store.dispatch(setSaveLocation('cloud'))
       } catch (error) {
         log.warn(error)
+        showFileInWindowTitle(null)
+        showAlertWithTimeout(store.dispatch, 'openProjectError')
       }
       store.dispatch(onLoadedProject(LoadingState.LOADING_VM_FILE_UPLOAD, loaded))
       store.dispatch(closeLoadingProject())
