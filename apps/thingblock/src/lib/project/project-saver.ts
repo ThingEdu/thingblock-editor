@@ -22,7 +22,7 @@ import {
   saveToCloudCommand,
   showHomeWindow,
 } from './cloud-bridge'
-import { getCloudDoc, getCurrentFile, setCloudDoc, showFileInWindowTitle } from './project-file'
+import { getCloudDoc, getCurrentFile, getProjectGeneration, setCloudDoc, showFileInWindowTitle } from './project-file'
 import saveProject from './save-project'
 
 export type SaveOutcome = 'saved' | 'cancelled' | 'failed'
@@ -36,7 +36,7 @@ const createSaver = (vm: VM, store: EditorStore) => {
   // How many times the project changed, to tell whether it did while being written
   let changes = 0
   let answerDialog: ((answer: DialogAnswer) => void) | null = null
-  let running: { saveAs: boolean; promise: Promise<SaveOutcome> } | null = null
+  let running: { saveAs: boolean; generation: number; promise: Promise<SaveOutcome> } | null = null
 
   vm.events.on('PROJECT_CHANGED', () => changes++)
   vm.events.on('PROJECT_LOADED', () => store.dispatch(setSaveLocation(null)))
@@ -61,8 +61,13 @@ const createSaver = (vm: VM, store: EditorStore) => {
     if (changes === before) store.dispatch(setProjectUnchanged())
   }
 
+  // Whether another project took the editor since. What a save answers then is about a project that is gone: nothing
+  // of it may reach the new one, so the save ends as cancelled (ADR-11 D6)
+  const left = (generation: number) => getProjectGeneration() !== generation
+
   // Calls `saveProject` at once: outside the shell nothing may come between Ctrl+S and the browser's save dialog
   const toFile = async (saveAs: boolean): Promise<SaveOutcome> => {
+    const generation = getProjectGeneration()
     const before = changes
     const saved = await saveProject({
       saveProjectSb3: () => vm.project.saveSb3(),
@@ -70,6 +75,7 @@ const createSaver = (vm: VM, store: EditorStore) => {
       dispatch: store.dispatch,
       saveAs,
     })
+    if (left(generation)) return 'cancelled'
     if (typeof saved === 'string') return saved
     // A browser download may still be cancelled or thrown away, so the project stays unsaved
     if (!saved.downloaded) {
@@ -85,6 +91,7 @@ const createSaver = (vm: VM, store: EditorStore) => {
   }
 
   const toCloud = async (options: Omit<CloudSaveOptions, 'title'>): Promise<SaveOutcome> => {
+    const generation = getProjectGeneration()
     const name = title()
     const before = changes
     store.dispatch(setSavePhase('saving'))
@@ -93,11 +100,14 @@ const createSaver = (vm: VM, store: EditorStore) => {
       bytes = new Uint8Array(await (await vm.project.saveSb3()).arrayBuffer())
     } catch (error) {
       log.warn(error)
-      return failed()
+      return left(generation) ? 'cancelled' : failed()
     }
+    // The bytes may already be the next project's
+    if (left(generation)) return 'cancelled'
     if (bytes.byteLength > MAX_CLOUD_BYTES) return offerComputer({ kind: 'tooLarge' })
     try {
       const saved = await saveToCloudCommand(bytes, { ...options, title: name })
+      if (left(generation)) return 'cancelled'
       setCloudDoc(saved.doc)
       showFileInWindowTitle(name)
       store.dispatch(setProjectTitle(name))
@@ -106,7 +116,7 @@ const createSaver = (vm: VM, store: EditorStore) => {
       return 'saved'
     } catch (error) {
       log.warn(error)
-      return recover(cloudFailure(error), options)
+      return left(generation) ? 'cancelled' : recover(cloudFailure(error), options)
     }
   }
 
@@ -115,9 +125,16 @@ const createSaver = (vm: VM, store: EditorStore) => {
     return outcome
   }
 
+  // A question about the open project; dismissed when another one has taken the editor meanwhile
+  const askAboutIt = async (dialog: SaveDialog) => {
+    const generation = getProjectGeneration()
+    const reply = await ask(dialog)
+    return left(generation) ? null : reply
+  }
+
   // A dialog whose ways out are: save to the computer instead, or give up
   const offerComputer = async (dialog: SaveDialog) => {
-    const reply = await ask(dialog)
+    const reply = await askAboutIt(dialog)
     return reply?.choice === 'computer' ? toFile(true) : stop()
   }
 
@@ -129,7 +146,7 @@ const createSaver = (vm: VM, store: EditorStore) => {
     if (!options.doc && failure.doc) setCloudDoc(failure.doc)
     switch (failure.code) {
       case 'PROJECT_CONFLICT': {
-        const reply = await ask({ kind: 'conflict', updatedAt: failure.updatedAt ?? null })
+        const reply = await askAboutIt({ kind: 'conflict', updatedAt: failure.updatedAt ?? null })
         if (reply?.choice === 'new') return toCloud({})
         if (reply?.choice === 'overwrite') {
           return toCloud({ doc: options.doc ?? failure.doc, overwriteRev: failure.rev })
@@ -137,7 +154,7 @@ const createSaver = (vm: VM, store: EditorStore) => {
         return stop()
       }
       case 'PROJECT_LIMIT_REACHED': {
-        const reply = await ask({ kind: 'full', maxProjects: failure.maxProjects ?? DEFAULT_MAX_PROJECTS })
+        const reply = await askAboutIt({ kind: 'full', maxProjects: failure.maxProjects ?? DEFAULT_MAX_PROJECTS })
         if (reply?.choice === 'computer') return toFile(true)
         if (reply?.choice === 'list') showHomeWindow('projects')
         return stop()
@@ -149,10 +166,12 @@ const createSaver = (vm: VM, store: EditorStore) => {
         return offerComputer({ kind: 'tooLarge' })
       case 'PROJECTS_NOT_ALLOWED':
         return offerComputer({ kind: 'notAllowed' })
-      case 'PROJECT_NOT_FOUND':
-      case 'other_account': {
+      case 'other_account':
         setCloudDoc(null)
-        const reply = await ask({ kind: failure.code === 'other_account' ? 'otherAccount' : 'deleted' })
+        return offerComputer({ kind: 'otherAccount' })
+      case 'PROJECT_NOT_FOUND': {
+        setCloudDoc(null)
+        const reply = await askAboutIt({ kind: 'deleted' })
         if (reply?.choice === 'new') return toCloud({})
         if (reply?.choice === 'computer') return toFile(true)
         return stop()
@@ -165,14 +184,14 @@ const createSaver = (vm: VM, store: EditorStore) => {
   }
 
   const expired = async () => {
-    const reply = await ask({ kind: 'expired' })
+    const reply = await askAboutIt({ kind: 'expired' })
     if (reply?.choice === 'computer') return toFile(true)
     if (reply?.choice === 'signIn') showHomeWindow('sign_in')
     return stop()
   }
 
   const chooseWhere = async (cloud: CloudState): Promise<SaveOutcome> => {
-    const reply = await ask({ kind: 'save', title: title(), cloud })
+    const reply = await askAboutIt({ kind: 'save', title: title(), cloud })
     if (!reply) return 'cancelled'
     const name = reply.title?.trim()
     if (name) store.dispatch(setProjectTitle(name.slice(0, 100)))
@@ -183,8 +202,12 @@ const createSaver = (vm: VM, store: EditorStore) => {
     // A project in a file goes back to it, with or without a network
     if (!saveAs && getCurrentFile()) return toFile(false)
     const doc = saveAs ? null : getCloudDoc()
+    const generation = getProjectGeneration()
     const cloud = await readCloudState()
+    if (left(generation)) return 'cancelled'
     if (doc) {
+      // The window holds another person's project: the only way to keep it is a file
+      if (cloud?.reason === 'other_account') return offerComputer({ kind: 'otherAccount' })
       if (cloud?.reason === 'signed_out') return expired()
       // Offline and the like: ask again, with the cloud locked
       if (cloud && !cloud.canSave) return chooseWhere(cloud)
@@ -194,13 +217,19 @@ const createSaver = (vm: VM, store: EditorStore) => {
   }
 
   const save = (saveAs = false): Promise<SaveOutcome> => {
-    // One save at a time: a repeated Ctrl+S, or one while a question is open, gets the same answer
-    if (running && (running.saveAs === saveAs || store.getState().scratchGui.saveState.dialog)) return running.promise
+    // One save at a time: a repeated Ctrl+S, or one while a question is open, gets the same answer. A save of a
+    // project that is gone says nothing about the open one
+    const generation = getProjectGeneration()
+    if (running?.generation === generation) {
+      if (running.saveAs === saveAs || store.getState().scratchGui.saveState.dialog) return running.promise
+    }
     const promise = (isThingEduShell() ? inShell(saveAs) : toFile(saveAs)).finally(() => {
-      if (running?.promise === promise) running = null
+      // An older save must leave a newer one's state alone
+      if (running && running.promise !== promise) return
+      running = null
       if (store.getState().scratchGui.saveState.phase === 'saving') store.dispatch(setSavePhase('idle'))
     })
-    running = { saveAs, promise }
+    running = { saveAs, generation, promise }
     return promise
   }
 

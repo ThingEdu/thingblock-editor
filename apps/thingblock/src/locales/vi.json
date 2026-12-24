@@ -337,6 +337,7 @@
   "gui.save.reason.offline": "Chưa có mạng",
   "gui.save.reason.student": "Chưa dùng được với tài khoản học sinh",
   "gui.save.reason.signedOut": "Phiên đã hết hạn",
+  "gui.save.reason.otherAccount": "Đang đăng nhập tài khoản khác",
   "gui.save.reason.unavailable": "Chưa dùng được",
   "gui.save.save": "Lưu",
   "gui.save.cancel": "Huỷ",
@@ -363,6 +364,7 @@
   "gui.save.otherAccount.title": "Đã đổi tài khoản",
   "gui.save.otherAccount.text": "Bài này là của tài khoản khác.",
   "gui.save.notAllowed.title": "Chưa dùng được đám mây",
+  "gui.alerts.openProjectError": "Chưa mở được bài.",
   "gui.save.failed": "Chưa lưu được lên đám mây.",
   "gui.save.retry": "Thử lại"
 }

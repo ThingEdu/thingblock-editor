@@ -33,6 +33,8 @@ interface ProjectLoadEvents {
 let current: (ProjectFile & { handle: FileSystemFileHandle | null }) | null = null
 // The shell's card of the cloud project the open one is saved in (see `cloud-bridge.ts`)
 let cloudDoc: string | null = null
+// Counts the projects that have taken the editor, so that a save knows whether its project is still the open one
+let generation = 0
 let trackedEvents: ProjectLoadEvents | null = null
 
 const tauri = () => window.__TAURI_INTERNALS__ ?? null
@@ -55,6 +57,18 @@ export const forgetCurrentFile = () => {
 
 export const getCloudDoc = () => cloudDoc
 
+export const getProjectGeneration = () => generation
+
+/**
+ * Another project is about to load, or has: forgets where the open one is saved. Call it before a load, which clears
+ * the open project even when it then fails.
+ */
+export const leaveProject = () => {
+  generation++
+  current = null
+  cloudDoc = null
+}
+
 /**
  * The open project is saved in the cloud, or no longer is. A project lives in one place: saving to the cloud forgets
  * its file, and a file forgets its card.
@@ -70,10 +84,7 @@ const remember = (file: ProjectFile, handle: FileSystemFileHandle | null) => {
   current = { ...file, handle }
 }
 
-const onProjectLoaded = () => {
-  forgetCurrentFile()
-  cloudDoc = null
-}
+const onProjectLoaded = leaveProject
 
 /**
  * Follows project loads on the VM event bus: every load forgets the current file. The VM reports the
@@ -100,13 +111,15 @@ const isAbort = (error: unknown) => error instanceof Error && error.name === 'Ab
  * @param options How to save it.
  * @param options.suggestedName The file name to offer, e.g. "Dự án ThingBlock.tb".
  * @param options.saveAs Always ask where to save, even when there is a current file.
- * @returns Where it was saved, or null when the user cancelled the dialog.
+ * @returns Where it was saved, or null when the user cancelled the dialog. A project that was left while being written
+ * does not become the next one's file.
  */
 export const saveProjectFile = async (
   content: Blob,
   options: { suggestedName: string; saveAs?: boolean },
 ): Promise<SavedProjectFile | null> => {
   const { suggestedName, saveAs = false } = options
+  const written = generation
   const ipc = tauri()
   if (ipc) {
     let path = !saveAs && current ? current.path : null
@@ -118,8 +131,9 @@ export const saveProjectFile = async (
     await ipc.invoke('write_project_file', bytes, {
       headers: { 'x-project-path': encodeURIComponent(path) },
     })
-    remember({ path, name: basename(path) }, null)
-    return getCurrentFile()
+    const file = { path, name: basename(path) }
+    if (written === generation) remember(file, null)
+    return file
   }
   if (window.showSaveFilePicker) {
     let handle = !saveAs && current ? current.handle : null
@@ -137,8 +151,9 @@ export const saveProjectFile = async (
     const writable = await handle.createWritable()
     await writable.write(content)
     await writable.close()
-    remember({ path: null, name: handle.name }, handle)
-    return getCurrentFile()
+    const file = { path: null, name: handle.name }
+    if (written === generation) remember(file, handle)
+    return file
   }
   downloadBlob(suggestedName, content)
   return { path: null, name: suggestedName, downloaded: true }

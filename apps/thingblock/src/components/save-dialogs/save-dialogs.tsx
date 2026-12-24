@@ -28,6 +28,11 @@ const m = defineMessages({
     defaultMessage: 'Session expired',
     description: 'Why the cloud is locked',
   },
+  other_account: {
+    id: 'gui.save.reason.otherAccount',
+    defaultMessage: 'Signed in as another account',
+    description: 'Why the cloud is locked',
+  },
   unavailable: {
     id: 'gui.save.reason.unavailable',
     defaultMessage: 'Not available yet',
@@ -107,7 +112,9 @@ const m = defineMessages({
 })
 
 const reasonMessage = (reason: CloudReason | null): MessageDescriptor =>
-  reason === 'offline' || reason === 'student' || reason === 'signed_out' ? m[reason] : m.unavailable
+  reason === 'offline' || reason === 'student' || reason === 'signed_out' || reason === 'other_account'
+    ? m[reason]
+    : m.unavailable
 
 type Answer = (choice: string | null, title?: string) => void
 
@@ -221,8 +228,8 @@ const QuestionDialog = ({ question, answer }: { question: Question; answer: Answ
     case 'otherAccount':
       title = m.otherTitle
       text = t(m.otherText)
-      aside = computer
-      buttons = [cancel, choose(m.asNew, 'new', 'primary')]
+      // Nothing of this window reaches the cloud: a file is the only way to keep the work
+      buttons = [cancel, choose(m.toComputer, 'computer', 'primary')]
       break
   }
 

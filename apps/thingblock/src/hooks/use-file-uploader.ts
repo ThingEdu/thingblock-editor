@@ -3,7 +3,13 @@ import { useStore } from 'react-redux'
 import { type RootState, useAppDispatch } from '../app/store'
 import log from '../lib/log'
 import { confirmReplaceProject } from '../lib/project/native-dialogs'
-import { isDesktopApp, pickProjectFile, setCurrentFile, showFileInWindowTitle } from '../lib/project/project-file'
+import {
+  isDesktopApp,
+  leaveProject,
+  pickProjectFile,
+  setCurrentFile,
+  showFileInWindowTitle,
+} from '../lib/project/project-file'
 import { getProjectTitleFromFilename } from '../lib/project/sb-file-uploader-utils'
 import { closeLoadingProject, openLoadingProject } from '../reducers/modals'
 import { LoadingState, onLoadedProject, requestProjectUpload } from '../reducers/project-state'
@@ -64,6 +70,9 @@ export const useFileUploader = () => {
   // Loads a file's bytes into the VM, and then shows it, or the project that was there when it fails
   const load = async (data: ArrayBuffer, title: string, errorMessage: MessageDescriptor) => {
     dispatch(openLoadingProject())
+    // Before the load, which clears the open project even when it fails: nothing may be saved over it after that
+    leaveProject()
+    dispatch(setSaveLocation(null))
     let loaded = false
     try {
       await vm.project.load(data)
@@ -71,6 +80,7 @@ export const useFileUploader = () => {
       loaded = true
     } catch (error) {
       log.warn(error)
+      showFileInWindowTitle(null)
       alert(intl.formatMessage(errorMessage))
     }
     finishLoading(loaded)
