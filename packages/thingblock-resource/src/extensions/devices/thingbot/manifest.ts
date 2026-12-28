@@ -18,7 +18,6 @@ const manifest: DeviceManifest = {
   },
   manufacturer: 'ThingEdu',
   requires: 'serial',
-  learnMore: 'https://thingedges.com/collections/thing-edu',
   extensions: ['thingBotC3', 'ps2'],
   compile: { options: { CDCOnBoot: 'cdc' } },
   upload: {
