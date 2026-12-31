@@ -54,6 +54,39 @@ const alerts = [
         maxDisplaySecs: 10
     },
     {
+        alertId: 'savedInBrowser',
+        alertType: AlertTypes.STANDARD,
+        clearList: ['savedInBrowser', 'saveInBrowserError'],
+        closeButton: true,
+        content: ({title}) => (
+            <FormattedMessage
+                defaultMessage="Saved “{title}” on this device. Open it again from File > My projects."
+                description="Message shown after the project was saved inside the app's web view"
+                id="gui.alerts.savedInBrowser"
+                values={{title}}
+            />
+        ),
+        iconURL: successImage,
+        level: AlertLevels.SUCCESS,
+        maxDisplaySecs: 6
+    },
+    {
+        alertId: 'saveInBrowserError',
+        alertType: AlertTypes.STANDARD,
+        clearList: ['savedInBrowser', 'saveInBrowserError'],
+        closeButton: true,
+        content: (
+            <FormattedMessage
+                defaultMessage="Couldn’t save the project on this phone."
+                description="Message shown when saving inside the app's web view failed"
+                id="gui.alerts.saveInBrowserError"
+            />
+        ),
+        iconURL: failImage,
+        level: AlertLevels.WARN,
+        maxDisplaySecs: 10
+    },
+    {
         alertId: 'createSuccess',
         alertType: AlertTypes.STANDARD,
         clearList: ['createSuccess', 'creating', 'createCopySuccess', 'creatingCopy',

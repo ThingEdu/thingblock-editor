@@ -29,6 +29,7 @@
 
 .title {
     flex: 1;
+    white-space: nowrap;
 }
 
 .fps {
@@ -146,6 +147,7 @@
 }
 
 .device {
+    min-width: 0;
     height: 1.625rem;
     max-width: 10rem;
     font-size: 0.75rem;

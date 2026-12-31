@@ -6,6 +6,7 @@ import AppStateHOC from '../lib/app-state-hoc.jsx';
 import GUI from '../containers/gui.jsx';
 import HashParserHOC from '../lib/hash-parser-hoc.jsx';
 import log from '../lib/log.js';
+import {LIVE_ONLY} from '../lib/live-only';
 import {PLATFORM} from '../lib/platform.js';
 
 /** In development the VM is reachable from the console and from browser tests. */
@@ -83,7 +84,7 @@ export default appTarget => {
                 canEditTitle
                 showComingSoon
                 canSave={false}
-                onClickLogo={onClickLogo}
+                {...(LIVE_ONLY ? {} : {onClickLogo})}
                 onVmInit={handleVmInit}
             />
     );

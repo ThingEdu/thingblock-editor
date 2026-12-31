@@ -5,7 +5,13 @@ import {defineMessages, injectIntl} from 'react-intl';
 import intlShape from './intlShape';
 import {connect} from 'react-redux';
 import log from '../lib/log';
-import {isDesktopApp, pickProjectFile, setCurrentFile, showFileInWindowTitle} from './project-file';
+import {
+    isDesktopApp,
+    pickProjectFile,
+    setCurrentFile,
+    setCurrentSavedProject,
+    showFileInWindowTitle
+} from './project-file';
 import {confirmReplaceProject} from './native-dialogs';
 
 import {
@@ -95,8 +101,8 @@ const SBFileUploaderHOC = function (WrappedComponent) {
          * Open a bundled example project through the same steps as a file chosen from the computer:
          * confirm replacing the current project, move the project state to loading, then (step 5)
          * fetch the example instead of reading a local file.
-         * @param {{url: string, title: string}} example - where the example's `.tb` is served, and the
-         *   project title to show once it loads.
+         * @param {{url: string, title: string, savedId: ?string}} example - where the `.tb` is served, the
+         *   project title to show once it loads, and its id when it is a project saved in the browser.
          */
         async handleStartLoadingExample (example) {
             this.removeFileObjects();
@@ -173,7 +179,8 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                         showFileInWindowTitle(file.name);
                     });
             } else if (this.exampleToLoad) {
-                const {url, title} = this.exampleToLoad;
+                const {url, title, savedId} = this.exampleToLoad;
+                const errorMessage = savedId ? messages.loadError : messages.exampleLoadError;
                 this.exampleToLoad = null;
                 fetch(url)
                     .then(response => {
@@ -181,11 +188,14 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                         return response.arrayBuffer();
                     })
                     .then(
-                        data => this.loadProjectData(data, title, messages.exampleLoadError),
+                        data => this.loadProjectData(data, title, errorMessage)
+                            .then(loaded => {
+                                if (loaded && savedId) setCurrentSavedProject({id: savedId, title});
+                            }),
                         error => {
                             log.warn(error);
                             // eslint-disable-next-line no-alert
-                            alert(this.props.intl.formatMessage(messages.exampleLoadError));
+                            alert(this.props.intl.formatMessage(errorMessage));
                             this.props.cancelFileUpload(this.props.loadingState);
                         }
                     );

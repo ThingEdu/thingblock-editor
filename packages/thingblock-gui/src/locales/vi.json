@@ -350,5 +350,13 @@
     "thingbotTelemetrix.ledOff": "tắt",
     "thingbotTelemetrix.name": "ThingBot Live",
     "gui.lessonLibrary.group.thingbotLive": "ThingBot Live (Bluetooth, không cần nạp code)",
-    "gui.exampleLibrary.groupThingbotLive": "ThingBot Live (Bluetooth, không cần nạp code)"
+    "gui.exampleLibrary.groupThingbotLive": "ThingBot Live (Bluetooth, không cần nạp code)",
+    "gui.connection.unavailable.needscomputer": "Nạp chương trình vào mạch cần ThingEdu trên máy tính. Trên điện thoại, em vẫn lập trình và chạy thử được trên màn hình.",
+    "gui.alerts.savedInBrowser": "Đã lưu bài “{title}” trên máy này. Mở lại ở Tập tin > Bài của em.",
+    "gui.alerts.saveInBrowserError": "Chưa lưu được bài trên điện thoại.",
+    "gui.menuBar.openFile": "Mở tệp...",
+    "gui.menuBar.myProjects": "Bài của em...",
+    "gui.myProjects.title": "Bài của em",
+    "gui.myProjects.empty": "Em chưa lưu bài nào. Chọn Tập tin > Lưu để lưu bài đang làm.",
+    "gui.myProjects.note": "Bài lưu trên máy này. Đăng xuất hoặc xoá ứng dụng thì bài sẽ mất."
 }

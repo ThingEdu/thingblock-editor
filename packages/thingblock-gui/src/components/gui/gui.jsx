@@ -35,13 +35,18 @@ import {AccountMenuOptionsPropTypes} from '../../lib/account-menu-options';
 
 import styles from './gui.css';
 import codeIcon from './icon--code.svg';
+import {TOUCH_WEB} from '../../lib/live-only';
 import DebugModal from '../debug-modal/debug-modal.jsx';
+import MyProjects from '../../containers/my-projects.jsx';
 import SettingsModal from '../../containers/settings-modal.jsx';
 import {setPlatform} from '../../reducers/platform.js';
 import {setTheme} from '../../reducers/settings.js';
 import {PLATFORM} from '../../lib/platform.js';
 import {MenuRefProvider} from '../../contexts/menu-ref-context.jsx';
 import {ModalFocusProvider} from '../../contexts/modal-focus-context.jsx';
+
+/** The same on a phone, whose layout the host scales to about 1150 px. */
+const TOUCH_LESSON_DEVICE_PANEL_WIDTH = 300;
 
 /** Widest the device panel starts while a lesson is open, so the workspace keeps room beside the lesson. */
 const LESSON_DEVICE_PANEL_WIDTH = 380;
@@ -187,7 +192,8 @@ const GUIComponent = props => {
     useEffect(() => {
         if (lessonOpen) {
             widthBeforeLesson.current = devicePanelWidth;
-            setDevicePanelWidth(Math.min(devicePanelWidth, LESSON_DEVICE_PANEL_WIDTH));
+            setDevicePanelWidth(Math.min(devicePanelWidth,
+                TOUCH_WEB ? TOUCH_LESSON_DEVICE_PANEL_WIDTH : LESSON_DEVICE_PANEL_WIDTH));
         } else if (widthBeforeLesson.current !== null) {
             setDevicePanelWidth(widthBeforeLesson.current);
             widthBeforeLesson.current = null;
@@ -259,6 +265,7 @@ const GUIComponent = props => {
                         <Loader messageId="gui.loader.creating" />
                     ) : null}
                     {tipsLibraryVisible ? <LessonLibrary /> : null}
+                    {onStartLoadingExample ? <MyProjects onSelectProject={onStartLoadingExample} /> : null}
                     <BoardLibrary />
                     {onStartLoadingExample ? <ExampleLibrary onSelectExample={onStartLoadingExample} /> : null}
                     <PeripheralLibrary />
@@ -330,7 +337,9 @@ const GUIComponent = props => {
                         <Box
                             role="main"
                             aria-label={intl.formatMessage(ariaMessages.editor)}
-                            className={styles.editorWrapper}
+                            className={classNames(styles.editorWrapper, {
+                                [styles.editorWrapperShrinks]: TOUCH_WEB && lessonOpen
+                            })}
                             element="main"
                         >
                             <Tabs

@@ -6,6 +6,7 @@ const MODAL_DEBUG = 'debugModal';
 const MODAL_EXAMPLE_LIBRARY = 'exampleLibrary';
 const MODAL_EXTENSION_LIBRARY = 'extensionLibrary';
 const MODAL_LOADING_PROJECT = 'loadingProject';
+const MODAL_MY_PROJECTS = 'myProjects';
 const MODAL_PERIPHERAL_LIBRARY = 'peripheralLibrary';
 const MODAL_TELEMETRY = 'telemetryModal';
 const MODAL_CONNECTION = 'connectionModal';
@@ -18,6 +19,7 @@ const initialState = {
     [MODAL_EXAMPLE_LIBRARY]: false,
     [MODAL_EXTENSION_LIBRARY]: false,
     [MODAL_LOADING_PROJECT]: false,
+    [MODAL_MY_PROJECTS]: false,
     [MODAL_PERIPHERAL_LIBRARY]: false,
     [MODAL_TELEMETRY]: false,
     [MODAL_CONNECTION]: false,
@@ -67,6 +69,9 @@ const openExtensionLibrary = function () {
 const openLoadingProject = function () {
     return openModal(MODAL_LOADING_PROJECT);
 };
+const openMyProjects = function () {
+    return openModal(MODAL_MY_PROJECTS);
+};
 const openPeripheralLibrary = function () {
     return openModal(MODAL_PERIPHERAL_LIBRARY);
 };
@@ -97,6 +102,9 @@ const closeExtensionLibrary = function () {
 const closeLoadingProject = function () {
     return closeModal(MODAL_LOADING_PROJECT);
 };
+const closeMyProjects = function () {
+    return closeModal(MODAL_MY_PROJECTS);
+};
 const closePeripheralLibrary = function () {
     return closeModal(MODAL_PERIPHERAL_LIBRARY);
 };
@@ -120,6 +128,7 @@ export {
     openExampleLibrary,
     openExtensionLibrary,
     openLoadingProject,
+    openMyProjects,
     openPeripheralLibrary,
     openTelemetryModal,
     openTipsLibrary,
@@ -130,6 +139,7 @@ export {
     closeExampleLibrary,
     closeExtensionLibrary,
     closeLoadingProject,
+    closeMyProjects,
     closePeripheralLibrary,
     closeTelemetryModal,
     closeTipsLibrary,

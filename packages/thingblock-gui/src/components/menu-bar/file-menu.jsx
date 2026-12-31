@@ -17,7 +17,8 @@ import sharedMessages from '../../lib/shared-messages';
 const saveShortcut = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘S' : 'Ctrl+S';
 
 import {saveProjectAsCopy} from '../../reducers/project-state';
-import {openExampleLibrary} from '../../reducers/modals';
+import {openExampleLibrary, openMyProjects} from '../../reducers/modals';
+import {WEB_VIEW} from '../../lib/live-only';
 
 const fileMenu = defineMessage({
     id: 'gui.aria.fileMenu',
@@ -31,6 +32,7 @@ const FileMenu = ({
     canCreateCopy,
     canRemix,
     onClickExamples,
+    onClickMyProjects,
     onClickNew,
     onClickSave,
     onClickSaveAsCopy,
@@ -53,6 +55,13 @@ const FileMenu = ({
         depth,
         isRtl
     });
+
+    // In a web view the open menu would cover the message or the list the item brings up.
+    const closingMenu = action => event => {
+        event.stopPropagation();
+        handleOnClose();
+        action();
+    };
 
     const saveNowMessage = (
         <FormattedMessage
@@ -154,18 +163,39 @@ const FileMenu = ({
                             id="gui.menuBar.examples"
                         />
                     </MenuItem>
+                    {WEB_VIEW && (
+                        <MenuItem
+                            onClick={closingMenu(onClickMyProjects)}
+                            isDataMenuItem
+                            onParentKeyDown={handleKeyDownOpenMenu}
+                        >
+                            <FormattedMessage
+                                defaultMessage="My projects..."
+                                description="Menu bar item for opening the projects saved on this device"
+                                id="gui.menuBar.myProjects"
+                            />
+                        </MenuItem>
+                    )}
                     <MenuItem
                         onClick={onStartSelectingFileUpload}
                         isDataMenuItem
                         onParentKeyDown={handleKeyDownOpenMenu}
                     >
-                        {intl.formatMessage(sharedMessages.loadFromComputerTitle)}
+                        {WEB_VIEW ? (
+                            <FormattedMessage
+                                defaultMessage="Open a file..."
+                                description="Menu bar item for opening a project file, inside the app's web view"
+                                id="gui.menuBar.openFile"
+                            />
+                        ) : intl.formatMessage(sharedMessages.loadFromComputerTitle)}
                     </MenuItem>
                     <SB3Downloader>{(className, downloadProjectCallback, saveProjectAsCallback) => (
                         <React.Fragment>
                             <MenuItem
                                 className={className}
-                                onClick={getSaveToComputerHandler(downloadProjectCallback)}
+                                onClick={WEB_VIEW ?
+                                    closingMenu(getSaveToComputerHandler(downloadProjectCallback)) :
+                                    getSaveToComputerHandler(downloadProjectCallback)}
                                 isDataMenuItem
                                 onParentKeyDown={handleKeyDownOpenMenu}
                             >
@@ -174,20 +204,22 @@ const FileMenu = ({
                                     description="Menu bar item for saving the project to its file on the computer (asks where the first time)" // eslint-disable-line @stylistic/max-len
                                     id="gui.menuBar.saveToFile"
                                 />
-                                <span className={styles.menuShortcut}>{saveShortcut}</span>
+                                {!WEB_VIEW && <span className={styles.menuShortcut}>{saveShortcut}</span>}
                             </MenuItem>
-                            <MenuItem
-                                className={className}
-                                onClick={getSaveToComputerHandler(saveProjectAsCallback)}
-                                isDataMenuItem
-                                onParentKeyDown={handleKeyDownOpenMenu}
-                            >
-                                <FormattedMessage
-                                    defaultMessage="Save as…"
-                                    description="Menu bar item for saving the project to a new file chosen on the computer" // eslint-disable-line @stylistic/max-len
-                                    id="gui.menuBar.saveToFileAs"
-                                />
-                            </MenuItem>
+                            {!WEB_VIEW && (
+                                <MenuItem
+                                    className={className}
+                                    onClick={getSaveToComputerHandler(saveProjectAsCallback)}
+                                    isDataMenuItem
+                                    onParentKeyDown={handleKeyDownOpenMenu}
+                                >
+                                    <FormattedMessage
+                                        defaultMessage="Save as…"
+                                        description="Menu bar item for saving the project to a new file chosen on the computer" // eslint-disable-line @stylistic/max-len
+                                        id="gui.menuBar.saveToFileAs"
+                                    />
+                                </MenuItem>
+                            )}
                         </React.Fragment>
                     )}</SB3Downloader>
                 </MenuSection>
@@ -203,6 +235,7 @@ FileMenu.propTypes = {
     canRemix: PropTypes.bool.isRequired,
     onStartSelectingFileUpload: PropTypes.func.isRequired,
     onClickExamples: PropTypes.func,
+    onClickMyProjects: PropTypes.func,
     onClickSave: PropTypes.func,
     onClickSaveAsCopy: PropTypes.func,
     onClickRemix: PropTypes.func,
@@ -218,6 +251,7 @@ const mapStateToProps = state => ({
 
 const mapDispatchToProps = dispatch => ({
     onClickExamples: () => dispatch(openExampleLibrary()),
+    onClickMyProjects: () => dispatch(openMyProjects()),
     onClickSaveAsCopy: () => dispatch(saveProjectAsCopy())
 });
 

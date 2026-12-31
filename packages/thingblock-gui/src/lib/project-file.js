@@ -10,10 +10,12 @@
  * exists; elsewhere a save falls back to a download.
  */
 import downloadBlob from './download-blob';
+import {WEB_VIEW} from './live-only';
+import {storeProject} from './my-projects';
 
 const PROJECT_LOADED = 'PROJECT_LOADED';
 
-let current = null; // {path: ?string, name: string, handle: ?FileSystemFileHandle}
+let current = null; // {path: ?string, name: string, handle: ?FileSystemFileHandle, savedId: ?string}
 let trackedEvents = null;
 
 const tauri = () => (typeof window === 'undefined' ? null : window.__TAURI_INTERNALS__ || null);
@@ -71,8 +73,8 @@ const isAbort = error => error && (error.name === 'AbortError');
  * @param {object} options - save options.
  * @param {string} options.suggestedName - file name to offer, e.g. "Dự án ThingBlock.tb".
  * @param {boolean} [options.saveAs] - always ask where to save, even when there is a current file.
- * @returns {Promise<?{path: ?string, name: string, downloaded?: boolean}>} where it was saved, or
- *   null when the user cancelled the dialog.
+ * @returns {Promise<?{path: ?string, name: string, downloaded?: boolean, inBrowser?: boolean}>} where
+ *   it was saved, or null when the user cancelled the dialog.
  */
 const saveProjectFile = async (content, {suggestedName, saveAs = false}) => {
     const ipc = tauri();
@@ -88,6 +90,14 @@ const saveProjectFile = async (content, {suggestedName, saveAs = false}) => {
         });
         current = {path, name: basename(path), handle: null};
         return getCurrentFile();
+    }
+    if (WEB_VIEW) {
+        const {id, title} = await storeProject(content, {
+            title: suggestedName.replace(/\.tb$/, ''),
+            id: current && current.savedId
+        });
+        current = {path: null, name: `${title}.tb`, handle: null, savedId: id};
+        return {path: null, name: current.name, inBrowser: true};
     }
     if (typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function') {
         let handle = !saveAs && current && current.handle;
@@ -134,6 +144,14 @@ const setCurrentFile = file => {
 };
 
 /**
+ * Make a project saved in the browser the one the open project lives in.
+ * @param {{id: string, title: string}} project - a saved project just loaded.
+ */
+const setCurrentSavedProject = ({id, title}) => {
+    current = {path: null, name: `${title}.tb`, handle: null, savedId: id};
+};
+
+/**
  * Show the file name in the desktop window title.
  * @param {?string} name - the project's file name, or null for an unsaved project.
  */
@@ -151,6 +169,7 @@ export {
     pickProjectFile,
     saveProjectFile,
     setCurrentFile,
+    setCurrentSavedProject,
     showFileInWindowTitle,
     trackProjectLoads
 };

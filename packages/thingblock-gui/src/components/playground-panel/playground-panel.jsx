@@ -4,6 +4,7 @@ import React, {useCallback} from 'react';
 import {defineMessages, useIntl} from 'react-intl';
 
 import styles from './playground-panel.css';
+import {TOUCH_WEB} from '../../lib/live-only';
 
 const messages = defineMessages({
     title: {
@@ -220,7 +221,8 @@ const PlaygroundPanel = ({
     const scoreboard = playground && playground.showScoreboard;
     const known = mouse || cameras.some(c => c.name === deviceName);
     const noCamera = status === 'error' && error && error.name === 'NotFoundError';
-    const showPhoneHint = !mouse && (status === 'off' || noCamera);
+    // The hint is for computers: on a phone it would ask for apps of other platforms.
+    const showPhoneHint = !TOUCH_WEB && !mouse && (status === 'off' || noCamera);
     // Without a webcam the mouse is the way to play: offered whenever the camera cannot be used.
     const offerMouse = !mouse && (status === 'error' || (status === 'off' && cameras.length === 0));
     const handleDeviceChange = useCallback(e => onChooseCamera(e.target.value), [onChooseCamera]);
