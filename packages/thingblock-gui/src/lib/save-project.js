@@ -1,5 +1,6 @@
 import log from './log';
 import {saveProjectFile, showFileInWindowTitle} from './project-file';
+import {WEB_VIEW} from './live-only';
 import {getProjectTitleFromFilename} from './sb-file-uploader-utils';
 import {showAlertWithTimeout} from '../reducers/alerts';
 import {projectTitleInitialState, setProjectTitle} from '../reducers/project-title';
@@ -36,7 +37,11 @@ const saveProject = async ({saveProjectSb3, projectTitle, dispatch, saveAs = fal
             saveAs
         });
         if (!saved) return null; // the user cancelled the dialog
-        if (!saved.downloaded) {
+        if (saved.inBrowser) {
+            const title = getProjectTitleFromFilename(saved.name);
+            dispatch(setProjectTitle(title));
+            showAlertWithTimeout(dispatch, 'savedInBrowser', {title});
+        } else if (!saved.downloaded) {
             const title = getProjectTitleFromFilename(saved.name);
             if (title) dispatch(setProjectTitle(title));
             showFileInWindowTitle(saved.name);
@@ -45,7 +50,11 @@ const saveProject = async ({saveProjectSb3, projectTitle, dispatch, saveAs = fal
         return saved;
     } catch (error) {
         log.warn(error);
-        showAlertWithTimeout(dispatch, 'saveToFileError', {message: String((error && error.message) || error)});
+        if (WEB_VIEW) {
+            showAlertWithTimeout(dispatch, 'saveInBrowserError');
+        } else {
+            showAlertWithTimeout(dispatch, 'saveToFileError', {message: String((error && error.message) || error)});
+        }
         return null;
     }
 };

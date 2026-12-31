@@ -535,16 +535,18 @@ class MenuBar extends React.Component {
                             </React.Fragment>
                         )
                     ) : null}
-                    <button
-                        aria-label={this.props.intl.formatMessage(ariaMessages.settings)}
-                        className={classNames(styles.menuBarItem, styles.hoverable, styles.settingsButton)}
-                        onClick={this.props.onOpenSettingsModal}
-                    >
-                        <img
-                            className={styles.settingsIcon}
-                            src={settingsIcon}
-                        />
-                    </button>
+                    {!LIVE_ONLY && (
+                        <button
+                            aria-label={this.props.intl.formatMessage(ariaMessages.settings)}
+                            className={classNames(styles.menuBarItem, styles.hoverable, styles.settingsButton)}
+                            onClick={this.props.onOpenSettingsModal}
+                        >
+                            <img
+                                className={styles.settingsIcon}
+                                src={settingsIcon}
+                            />
+                        </button>
+                    )}
                 </div>
 
                 {this.props.onClickAbout && (

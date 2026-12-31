@@ -33,7 +33,7 @@ Robot cần một chương trình nhỏ tên là **firmware Live**. Firmware nà
 2. Thêm nhóm khối **ThingBot Live**, bấm **Kết nối ThingBot**, rồi bấm **Cập nhật thiết bị**.
 3. Chờ báo xong rồi rút dây.
 
-Máy tính bảng không cài firmware được. Nhờ thầy cô cài sẵn trên máy tính trước giờ học.
+Máy tính bảng không cài firmware được. Nhờ mentor cài sẵn trên máy tính trước giờ học.
 
 > hint: ThingBot đã có firmware Live rồi thì bỏ qua bước này.
 
@@ -46,7 +46,7 @@ Máy tính bảng không cài firmware được. Nhờ thầy cô cài sẵn tr�
 Khi kết nối xong, nút ở góc trên đổi trạng thái thành đã kết nối.
 
 > hint: Không thấy ThingBot trong danh sách? Kiểm tra Bluetooth của máy đã bật, robot đã bật nguồn và đã có firmware Live.
-> hint: Trên máy tính bảng Android, mở ThingBlock bằng **Chrome**. Trình duyệt khác có thể không có Bluetooth.
+> hint: Trên máy tính bảng, mở ThingBlock bằng **Chrome**. Trình duyệt khác có thể không có Bluetooth.
 
 ## Bật đèn L1
 

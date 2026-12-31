@@ -60,6 +60,13 @@
     flex-direction: column;
 }
 
+/* With a lesson open on a phone the three columns are wider than the screen unless the editor gives way. */
+.editor-wrapper-shrinks {
+    flex-basis: 0;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
 .tab-list {
     height: $stage-menu-height;
     width: 250px; /* Match width of the toolbox */

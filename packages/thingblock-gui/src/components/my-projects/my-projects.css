@@ -1,0 +1,43 @@
+@import "../../css/units.css";
+@import "../../css/colors.css";
+
+.modal-content {
+    width: 32rem;
+    max-width: 90%;
+}
+
+.body {
+    display: flex;
+    flex-direction: column;
+    gap: $space;
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: 1rem;
+    background: $ui-white;
+    color: $text-primary;
+}
+
+.note {
+    margin: 0;
+    font-size: 0.8rem;
+}
+
+.project {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border: 1px solid $ui-black-transparent;
+    border-radius: $space;
+    background: $ui-white;
+    color: $text-primary;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.date {
+    font-weight: 400;
+    font-size: 0.8rem;
+}

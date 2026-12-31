@@ -23,10 +23,13 @@ class ConnectionModal extends React.Component {
             'handleFirmware',
             'handleHelp'
         ]);
+        // A live-only editor reaches a board over Web Bluetooth alone: without it there is nothing to scan.
+        this.cannotConnect = LIVE_ONLY && !navigator.bluetooth;
+        let phase = this.cannotConnect ? PHASES.unavailable : PHASES.scanning;
+        if (props.vm.getPeripheralIsConnected(props.extensionId)) phase = PHASES.connected;
         this.state = {
             extension: extensionData.find(ext => ext.extensionId === props.extensionId),
-            phase: props.vm.getPeripheralIsConnected(props.extensionId) ?
-                PHASES.connected : PHASES.scanning
+            phase
         };
     }
     componentDidMount () {
@@ -148,7 +151,7 @@ class ConnectionModal extends React.Component {
                 onConnected={this.handleConnected}
                 onConnecting={this.handleConnecting}
                 onDisconnect={this.handleDisconnect}
-                onHelp={this.handleHelp}
+                onHelp={this.cannotConnect ? null : this.handleHelp}
                 onScanning={this.handleScanning}
                 onUpdatePeripheral={canInstallFirmware ? this.handleFirmware : null}
             />

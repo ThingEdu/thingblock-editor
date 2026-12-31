@@ -11,32 +11,52 @@ import bluetoothIcon from './icons/bluetooth.svg';
 import thingblockLinkIcon from './icons/thingblocklink.svg';
 
 import styles from './connection-modal.css';
+import {LIVE_ONLY} from '../../lib/live-only';
 
-const UnavailableStep = props => (
+const NeedsComputer = () => (
     <Box className={styles.body}>
         <Box className={styles.activityArea}>
             <div className={styles.scratchLinkHelp}>
-                <div className={styles.scratchLinkHelpStep}>
-                    <div className={styles.helpStepNumber}>
-                        {'1'}
-                    </div>
-                    <div className={styles.helpStepImage}>
-                        <img
-                            className={styles.scratchLinkIcon}
-                            src={thingblockLinkIcon}
-                        />
-                    </div>
-                    <div className={styles.helpStepText}>
-                        <FormattedMessage
-                            defaultMessage="Make sure you have ThingBlock Link installed and running"
-                            description="Message for getting ThingBlock Link installed"
-                            id="gui.connection.unavailable.installthingblocklink"
-                        />
-                    </div>
+                <div className={styles.helpStepText}>
+                    <FormattedMessage
+                        defaultMessage={'Connecting and uploading to a board needs ThingEdu on a computer. ' +
+                            'On a phone you can still build and try programs on the screen.'}
+                        description="Shown when this phone or browser cannot connect to a board"
+                        id="gui.connection.unavailable.needscomputer"
+                    />
                 </div>
+            </div>
+        </Box>
+    </Box>
+);
+
+const UnavailableStep = props => (LIVE_ONLY && !navigator.bluetooth ? <NeedsComputer /> : (
+    <Box className={styles.body}>
+        <Box className={styles.activityArea}>
+            <div className={styles.scratchLinkHelp}>
+                {!LIVE_ONLY && (
+                    <div className={styles.scratchLinkHelpStep}>
+                        <div className={styles.helpStepNumber}>
+                            {'1'}
+                        </div>
+                        <div className={styles.helpStepImage}>
+                            <img
+                                className={styles.scratchLinkIcon}
+                                src={thingblockLinkIcon}
+                            />
+                        </div>
+                        <div className={styles.helpStepText}>
+                            <FormattedMessage
+                                defaultMessage="Make sure you have ThingBlock Link installed and running"
+                                description="Message for getting ThingBlock Link installed"
+                                id="gui.connection.unavailable.installthingblocklink"
+                            />
+                        </div>
+                    </div>
+                )}
                 <div className={styles.scratchLinkHelpStep}>
                     <div className={styles.helpStepNumber}>
-                        {'2'}
+                        {LIVE_ONLY ? '1' : '2'}
                     </div>
                     <div className={styles.helpStepImage}>
                         <img
@@ -92,7 +112,7 @@ const UnavailableStep = props => (
             </Box>
         </Box>
     </Box>
-);
+));
 
 UnavailableStep.propTypes = {
     onHelp: PropTypes.func,
